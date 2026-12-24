@@ -22,7 +22,8 @@ Esta skill trata só de **como escrever o arquivo**.
 - Busque algo perto de **~250 linhas**. É uma sugestão, não um limite: se a feature pedir mais, tudo bem.
 - Frases curtas e palavras simples. Prefira listas a parágrafos longos.
 - O corpo do PRD fala só da feature. Não cite reuniões, conversas, falas nem horários. Nomes de pessoas aparecem só nos Metadados.
-- Escreva apenas o que você sabe. Se faltar conteúdo para uma seção obrigatória, avise o usuário em vez de inventar.
+- Escreva apenas o que tem origem identificável na transcrição (`TRANSCRICAO.md`) ou no código. Se faltar conteúdo para uma seção obrigatória, avise o usuário em vez de inventar.
+- Citar a reunião é proibido só no corpo do PRD. A ligação de cada item com a fala ou com o arquivo de origem fica no `docs/TRACKER.md`, que a skill `to-tracker` atualiza.
 
 ### O que fica no PRD, e não no RFC ou no FDD
 
@@ -35,9 +36,16 @@ Esta skill trata só de **como escrever o arquivo**.
 
 Se o texto fala de tabela, endpoint, código ou de como o sistema funciona por dentro, ele é do RFC ou do FDD. No PRD, no máximo uma frase que aponta para o RFC.
 
+## Antes de escrever: leia as fontes
+
+1. Leia a `TRANSCRICAO.md` inteira. Anote quem falou o quê e quando: requisitos, números, metas, prazos, riscos e o que foi descartado ou adiado.
+2. Leia o código em `src/` e `prisma/` só até entender o cenário atual (o que o sistema já faz e o que falta).
+3. Leia os documentos que já existirem em `docs/` (ADRs, RFC, FDD). O PRD deve ser coerente com eles e não pode contradizê-los. Se o PRD vier por último, ele consolida o que esses documentos já decidiram, no nível de produto.
+4. Não escreva requisito, meta, restrição ou risco sem origem nessas fontes. Se não achar a origem, pergunte ao usuário.
+
 ## Antes de escrever: tire as dúvidas
 
-Fique atento quando o usuário disser que algo **não entra**, **fica para depois** ou **não deve ser feito**. Esse item vai para **Fora de escopo**, com o motivo. Ele nunca vira requisito.
+Fique atento quando a transcrição ou o usuário disser que algo **não entra**, **fica para depois** ou **não deve ser feito**. Esse item vai para **Fora de escopo**, com o motivo. Ele nunca vira requisito. Varra a transcrição inteira atrás desses itens, sem esperar o usuário apontar cada um.
 
 Pergunte ao usuário quando:
 
@@ -77,7 +85,7 @@ Todas são obrigatórias, nesta ordem. O exemplo é **fictício** (sistema de um
 
 ### Metadados
 
-**Inclua:** autor (nome e papel), status, data e revisores (nome e papel).
+**Inclua:** autor (nome e papel), status, data e revisores (nome e papel). Use os participantes da reunião como revisores, os mesmos do `docs/RFC.md` se ele existir.
 
 O status é um destes valores: `Rascunho`, `Em revisão` ou `Aprovado`. A data é a do dia em que o documento é criado ou atualizado, no formato `AAAA-MM-DD`.
 
@@ -157,7 +165,7 @@ Esta feature avisa o leitor por e-mail assim que o livro reservado é devolvido.
 Duas partes, as duas obrigatórias:
 
 - **Incluso:** o que esta versão entrega. Sem ID.
-- **Fora de escopo:** o que foi descartado ou adiado, com ID e com o motivo. Todo item que o usuário pediu para deixar de fora entra aqui.
+- **Fora de escopo:** o que foi descartado ou adiado, com ID e com o motivo. Todo item que a reunião ou o usuário deixou de fora entra aqui. Liste **pelo menos 2** itens descartados ou adiados na reunião.
 
 ```markdown
 ## Escopo
@@ -176,7 +184,7 @@ Duas partes, as duas obrigatórias:
 
 ### Requisitos funcionais
 
-**Inclua:** o que o sistema deve fazer, um item por linha, no formato "O sistema deve...".
+**Inclua:** o que o sistema deve fazer, um item por linha, no formato "O sistema deve...". Cubra **pelo menos 8** requisitos funcionais discutidos na reunião. O exemplo abaixo é curto de propósito; o PRD real tem mais itens.
 
 **Não inclua:** como o sistema faz por dentro.
 
@@ -238,13 +246,15 @@ A arquitetura está no RFC (`docs/RFC.md`).
 
 ### Riscos e mitigação
 
-**Inclua:** o que pode dar errado e como reduzir, no formato "<risco>. Mitigação: <ação>." Sem ID. Sempre há pelo menos um.
+**Inclua:** uma tabela com o risco, a probabilidade (`Baixa`, `Média` ou `Alta`), o impacto (`Baixo`, `Médio` ou `Alto`) e a mitigação. Sem ID. Liste **pelo menos 2** riscos, com origem na reunião ou no código.
 
 ```markdown
 ## Riscos e mitigação
 
-- E-mails podem cair no spam. Mitigação: usar um remetente verificado.
-- Leitores com e-mail errado não recebem o aviso. Mitigação: pedir a confirmação do e-mail na reserva.
+| Risco | Probabilidade | Impacto | Mitigação |
+| --- | --- | --- | --- |
+| E-mails podem cair no spam. | Média | Alto | Usar um remetente verificado. |
+| Leitores com e-mail errado não recebem o aviso. | Alta | Médio | Pedir a confirmação do e-mail na reserva. |
 ```
 
 ### Critérios de aceitação
@@ -289,6 +299,8 @@ Os nomes, datas e números acima também são fictícios.
 | Tabela, endpoint ou detalhe técnico no PRD | Descreva o efeito para o usuário. O detalhe vai para o RFC ou o FDD |
 | Requisito funcional sem critério de aceitação | Adicione pelo menos um item `- [ ] (PRD-FR-NN)` |
 | Seção obrigatória inventada por falta de dados | Avise o usuário e pergunte |
+| Risco sem probabilidade ou sem impacto | Preencha as duas colunas da tabela |
+| Requisito, meta ou risco sem origem na transcrição ou no código | Remova, ou pergunte ao usuário de onde veio |
 
 ## Confira antes de terminar
 
@@ -296,7 +308,10 @@ Os nomes, datas e números acima também são fictícios.
 - [ ] Título, Metadados, Resumo e contexto, Problema e motivação, Público-alvo e cenários de uso, Objetivos e métricas de sucesso, Escopo (Incluso e Fora de escopo), Requisitos funcionais, Requisitos não funcionais (com Restrições), Decisões e trade-offs principais, Dependências, Riscos e mitigação, Critérios de aceitação e Estratégia de testes e validação, nesta ordem.
 - [ ] Os Metadados têm autor, status, data e revisores.
 - [ ] Métricas, itens fora de escopo, requisitos e restrições têm ID visível e sem repetição.
-- [ ] Todo item que o usuário pediu para deixar de fora está em Fora de escopo, com o motivo.
+- [ ] Todo item que a reunião ou o usuário deixou de fora está em Fora de escopo, com o motivo.
+- [ ] Há pelo menos **8** requisitos funcionais, pelo menos **2** itens em Fora de escopo e pelo menos **2** riscos, cada risco com probabilidade, impacto e mitigação.
+- [ ] Cada requisito, métrica, restrição, item fora de escopo e risco tem origem na transcrição ou no código.
+- [ ] O PRD não contradiz os ADRs, o RFC nem o FDD que já existem.
 - [ ] Toda métrica tem meta e forma de medir.
 - [ ] Todo `PRD-FR` tem pelo menos um critério de aceitação.
 - [ ] Nenhum detalhe de arquitetura ou implementação.
