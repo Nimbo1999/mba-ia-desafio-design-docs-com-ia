@@ -30,7 +30,7 @@ Ao mudar o status de um pedido, a mesma transação registra um evento em uma ou
 A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos módulos atuais. Reaproveita `AppError`, os códigos de erro (com prefixo `WEBHOOK_`), o Pino, o error middleware e o `requireRole`.
 
 - **RFC-DEC-01** — Gravar o evento em uma tabela outbox no MySQL atual, na mesma transação da mudança de status. Se a gravação falhar, a mudança é desfeita. Só se grava o evento quando algum webhook do cliente quer aquele status. ([ADR-001](adrs/ADR-001-outbox-no-mysql.md))
-- **RFC-DEC-02** — Enviar os eventos por um worker único, em processo separado da API, que consulta a outbox em intervalos curtos. A ordem é garantida só por pedido, enquanto houver um único worker. ([ADR-002](adrs/ADR-002-worker-unico-separado-com-polling.md))
+- **RFC-DEC-02** — Enviar os eventos por um worker único, em processo separado da API, que consulta a outbox em intervalos curtos. A ordem é garantida só por pedido, enquanto houver um único worker, e o retry pode quebrá-la (veja `RFC-TO-05`). ([ADR-002](adrs/ADR-002-worker-unico-separado-com-polling.md))
 - **RFC-DEC-03** — Repetir o envio com backoff exponencial quando falhar, com limite de tentativas e tempo máximo por chamada. Ao esgotar as tentativas, o evento sai da fila. ([ADR-003](adrs/ADR-003-retry-com-backoff-exponencial.md))
 - **RFC-DEC-04** — Guardar os eventos esgotados em uma tabela separada (dead letter). Um endpoint exclusivo para `ADMIN` recoloca o evento na fila e registra quem fez o replay. ([ADR-004](adrs/ADR-004-dead-letter-em-tabela-separada.md))
 - **RFC-DEC-05** — Assinar o corpo do envio com HMAC-SHA256, com uma secret própria por endpoint, gerada pela plataforma. A secret pode ser rotacionada, e a antiga continua válida por um período de transição. ([ADR-005](adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md))
@@ -55,22 +55,35 @@ A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos mód
 - **RFC-QA-03** — Como escalar para mais de um worker? Hoje a ordem por pedido depende de um único worker. Partição por pedido ou lock ficam para quando houver necessidade.
 - **RFC-QA-04** — Quando e como arquivar os eventos já entregues? Fora do escopo desta feature.
 - **RFC-QA-05** — Quando restringir o acesso à configuração de webhooks por papel? Hoje qualquer usuário autenticado acessa. Pode ser endurecido mais adiante, com a segurança.
+- **RFC-QA-06** — Como ligar usuário e cliente? O usuário não tem vínculo com o cliente, então qualquer usuário autenticado poderia gerenciar webhooks e secrets de qualquer cliente. Levar à revisão de segurança.
+- **RFC-QA-07** — O cadastro de usuário é público e aceita o papel `ADMIN`. Enquanto for assim, exigir `ADMIN` no replay não protege o endpoint. Levar à revisão de segurança.
+- **RFC-QA-08** — Como evitar que a secret apareça nos logs? O logger não mascara esse campo hoje. Também falta definir como guardar a secret, que precisa ser recuperável para assinar.
+- **RFC-QA-09** — A criação do pedido grava `PENDING` fora de `changeStatus` e não gera evento. Isso é aceito?
+- **RFC-QA-10** — O token do usuário não traz o cliente. De onde vem o `customer_id` do webhook e como validá-lo?
+- **RFC-QA-11** — Um evento pode ficar preso em "processando" se o worker cair no meio do envio. Um cliente lento também atrasa os demais e ameaça a meta de 10 segundos. Falta definir o tratamento.
+- **RFC-QA-12** — O que fazer quando o payload passa do limite: só recusar o envio ou desfazer a mudança de status?
+- **RFC-QA-13** — Algum erro HTTP do cliente dispensa o retry? O replay da dead letter mantém o identificador original do evento? Também faltam definir a retenção da dead letter e o destino do registro após o replay.
+- **RFC-QA-14** — Como assinar durante as 24 horas de rotação, com as duas secrets válidas? O timestamp do envio fica fora da assinatura e não protege contra replay. Falta decidir.
 
 ## Impacto e riscos
 
 ### Impacto
 
-- Os clientes passam a receber o status em segundos, sem polling.
+- Os clientes passam a receber o status em segundos, sem polling, desde que o endpoint deles responda. Com falhas, a entrega pode atrasar horas (`RFC-TO-03`).
 - `OrderService.changeStatus` ganha uma gravação na outbox dentro da transação.
 - A equipe passa a operar um processo novo (o worker), com um novo entry point e script próprio, além da API.
+- Pedidos novos não geram evento: só as mudanças de status geram (veja `RFC-QA-09`).
 - Surgem novas tabelas e um novo módulo de webhooks na API. O dashboard visual para o cliente fica fora do escopo: só há endpoints.
-- A Sofia precisa de dias reservados para revisar o código de segurança antes do deploy.
+- A segurança precisa de dias reservados para revisar o código antes do deploy.
 
 ### Riscos
 
 - Um único worker é ponto único de falha no envio. Reduzir com monitoramento e reinício automático do processo.
 - A outbox pode crescer, já que o arquivamento está fora do escopo. Reduzir acompanhando o tamanho e tratando o arquivamento na próxima fase.
 - Falhas de segurança na assinatura ou na geração de secret expõem dados de pedidos. Reduzir com a revisão de segurança antes do deploy.
+- Hoje o acesso à configuração e ao replay não está protegido: o cadastro público aceita `ADMIN` e não há vínculo entre usuário e cliente (`RFC-QA-06`, `RFC-QA-07`). Reduzir resolvendo os dois pontos antes do deploy.
+- A secret pode vazar pelos logs, que não a mascaram (`RFC-QA-08`). Reduzir incluindo o campo na lista de máscaras.
+- Eventos podem ficar presos ou atrasados por um cliente lento (`RFC-QA-11`). Reduzir com monitoramento da outbox.
 - O cliente pode não deduplicar eventos. Reduzir documentando o comportamento at-least-once no portal de desenvolvedores.
 
 ### Trade-offs
@@ -79,7 +92,7 @@ A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos mód
 - **RFC-TO-02** — Ganhamos um envio simples, com isolamento da API, pagamos com até alguns segundos de atraso e um processo a mais para operar.
 - **RFC-TO-03** — Ganhamos tolerância a clientes fora do ar por longos períodos, pagamos com entregas que podem atrasar muitas horas e com replay manual para o que esgotar as tentativas.
 - **RFC-TO-04** — Ganhamos entrega sem coordenação com o cliente, pagamos com a chance de eventos duplicados, que o cliente precisa deduplicar.
-- **RFC-TO-05** — Ganhamos a ordem por pedido sem coordenação, pagamos com a falta de ordem global e de escala horizontal do worker.
+- **RFC-TO-05** — Ganhamos a ordem por pedido sem coordenação, pagamos com a falta de ordem global, a falta de escala horizontal do worker e a chance de um evento em retry ser ultrapassado por um mais novo do mesmo pedido. O cliente se orienta pelo status e pelo timestamp do payload.
 
 ## Decisões relacionadas
 

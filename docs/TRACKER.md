@@ -38,9 +38,9 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | ADR-006-TO-02 | `docs/adrs/ADR-006-entrega-at-least-once-com-event-id.md` | Trade-off | Plataforma sem coordenação com o cliente em troca de ele ficar responsável por deduplicar | TRANSCRICAO | [09:25] Sofia; [09:25] Diego |
 | ADR-007 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Decisão | Renderizar o payload na inserção na outbox e guardá-lo como snapshot | TRANSCRICAO | [09:52] Larissa; [09:52] Diego; [09:52] Bruno |
 | ADR-007-ALT-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Alternativa | Guardar só o order_id e renderizar o payload na hora do envio | TRANSCRICAO | [09:51] Bruno; [09:52] Larissa |
-| ADR-007-TO-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Trade-off | Evento fiel ao momento da mudança, com dados que podem estar desatualizados no envio | TRANSCRICAO | [09:52] Larissa; [09:43] Diego |
+| ADR-007-TO-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Trade-off | Evento fiel ao momento da mudança, com dados que podem estar desatualizados no envio | TRANSCRICAO | [09:43] Diego; [09:52] Larissa |
 | RFC-DEC-01 | `docs/RFC.md` | Decisão | Outbox no MySQL gravada na mesma transação da mudança de status; só grava se algum webhook quer o status | TRANSCRICAO | [09:06] Diego; [09:34] Bruno; [09:40] Bruno; [09:41] Diego |
-| RFC-DEC-02 | `docs/RFC.md` | Decisão | Worker único em processo separado da API, com polling na outbox; ordem só por pedido | TRANSCRICAO | [09:09] Diego; [09:11] Diego; [09:12] Diego; [09:13] Larissa |
+| RFC-DEC-02 | `docs/RFC.md` | Decisão | Worker único em processo separado da API, com polling na outbox; ordem só por pedido, que o retry pode quebrar | TRANSCRICAO | [09:09] Diego; [09:11] Diego; [09:12] Diego; [09:13] Larissa |
 | RFC-DEC-03 | `docs/RFC.md` | Decisão | Retry com backoff exponencial, limite de tentativas e timeout por chamada | TRANSCRICAO | [09:15] Diego; [09:17] Larissa; [09:42] Diego |
 | RFC-DEC-04 | `docs/RFC.md` | Decisão | Dead letter em tabela separada; replay só por ADMIN, com registro de quem executou | TRANSCRICAO | [09:18] Diego; [09:36] Sofia; [09:36] Larissa |
 | RFC-DEC-05 | `docs/RFC.md` | Decisão | HMAC-SHA256 com secret por endpoint gerada pela plataforma e rotação com período de transição | TRANSCRICAO | [09:20] Sofia; [09:21] Sofia; [09:22] Sofia |
@@ -59,14 +59,23 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | RFC-QA-03 | `docs/RFC.md` | Questão em Aberto | Escalar para vários workers: partição por pedido ou lock, adiado | TRANSCRICAO | [09:13] Bruno; [09:13] Diego |
 | RFC-QA-04 | `docs/RFC.md` | Questão em Aberto | Arquivar eventos já entregues: fora do escopo desta feature | TRANSCRICAO | [09:08] Diego |
 | RFC-QA-05 | `docs/RFC.md` | Questão em Aberto | Restringir por papel o acesso à configuração de webhooks: adiado | TRANSCRICAO | [09:36] Marcos; [09:37] Sofia |
+| RFC-QA-06 | `docs/RFC.md` | Questão em Aberto | Vincular usuário e cliente: hoje qualquer usuário autenticado gerenciaria webhooks de qualquer cliente | CODIGO | prisma/schema.prisma:25-36 |
+| RFC-QA-07 | `docs/RFC.md` | Questão em Aberto | Cadastro público aceita o papel ADMIN, então exigir ADMIN no replay não protege o endpoint | CODIGO | src/modules/auth/auth.routes.ts:10; src/modules/auth/auth.schemas.ts:7 |
+| RFC-QA-08 | `docs/RFC.md` | Questão em Aberto | Secret pode vazar nos logs, que não a mascaram; definir também como guardá-la | CODIGO | src/shared/logger/index.ts:4-11 |
+| RFC-QA-09 | `docs/RFC.md` | Questão em Aberto | Criação do pedido grava PENDING fora de changeStatus e não gera evento | CODIGO | src/modules/orders/order.service.ts:50; src/modules/orders/order.service.ts:95-110 |
+| RFC-QA-10 | `docs/RFC.md` | Questão em Aberto | Token do usuário não traz o cliente: definir origem e validação do customer_id do webhook | CODIGO | src/middlewares/auth.middleware.ts:42 |
+| RFC-QA-11 | `docs/RFC.md` | Questão em Aberto | Evento preso em processando se o worker cair; cliente lento atrasa os demais e a meta de 10s | TRANSCRICAO | [09:08] Diego; [09:12] Diego; [09:42] Diego |
+| RFC-QA-12 | `docs/RFC.md` | Questão em Aberto | Payload acima do limite: só recusar o envio ou desfazer a mudança de status | TRANSCRICAO | [09:23] Sofia; [09:24] Larissa; [09:40] Bruno |
+| RFC-QA-13 | `docs/RFC.md` | Questão em Aberto | Erro HTTP que dispensa retry; replay mantém o event_id; retenção da dead letter | TRANSCRICAO | [09:15] Diego; [09:18] Diego; [09:25] Diego |
+| RFC-QA-14 | `docs/RFC.md` | Questão em Aberto | Assinatura durante a rotação de 24h, X-Timestamp fora da assinatura e armazenamento da secret | TRANSCRICAO | [09:21] Sofia; [09:44] Diego |
 | RFC-TO-01 | `docs/RFC.md` | Trade-off | Consistência entre status e evento sem infra nova, ao custo de mais escrita na transação | TRANSCRICAO | [09:04] Bruno; [09:07] Diego; [09:40] Bruno |
 | RFC-TO-02 | `docs/RFC.md` | Trade-off | Envio simples e API isolada, ao custo de atraso de segundos e mais um processo | TRANSCRICAO | [09:10] Larissa; [09:11] Diego |
 | RFC-TO-03 | `docs/RFC.md` | Trade-off | Tolerância a clientes fora do ar, ao custo de atraso de horas e replay manual | TRANSCRICAO | [09:17] Diego; [09:17] Marcos; [09:18] Diego |
 | RFC-TO-04 | `docs/RFC.md` | Trade-off | Entrega sem coordenação com o cliente, ao custo de eventos duplicados | TRANSCRICAO | [09:24] Diego; [09:25] Sofia; [09:25] Diego |
-| RFC-TO-05 | `docs/RFC.md` | Trade-off | Ordem por pedido sem coordenação, ao custo de sem ordem global nem escala | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
+| RFC-TO-05 | `docs/RFC.md` | Trade-off | Ordem por pedido sem coordenação, ao custo de sem ordem global, sem escala e com retry podendo furar a ordem | TRANSCRICAO | [09:12] Diego; [09:13] Larissa; [09:15] Diego |
 
 ## Cobertura
 
-- Itens identificáveis: 60. Com linha no tracker: 60 (100%).
-- Linhas com fonte TRANSCRICAO: 60 (100%).
-- Linhas com fonte CODIGO: 0.
+- Itens identificáveis: 69. Com linha no tracker: 69 (100%).
+- Linhas com fonte TRANSCRICAO: 64 (93%).
+- Linhas com fonte CODIGO: 5.
