@@ -73,9 +73,43 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | RFC-TO-03 | `docs/RFC.md` | Trade-off | Tolerância a clientes fora do ar, ao custo de atraso de horas e replay manual | TRANSCRICAO | [09:17] Diego; [09:17] Marcos; [09:18] Diego |
 | RFC-TO-04 | `docs/RFC.md` | Trade-off | Entrega sem coordenação com o cliente, ao custo de eventos duplicados | TRANSCRICAO | [09:24] Diego; [09:25] Sofia; [09:25] Diego |
 | RFC-TO-05 | `docs/RFC.md` | Trade-off | Ordem por pedido sem coordenação, ao custo de sem ordem global, sem escala e com retry podendo furar a ordem | TRANSCRICAO | [09:12] Diego; [09:13] Larissa; [09:15] Diego |
+| FDD-FLUXO-01 | `docs/FDD.md` | Requisito Funcional | Criação do evento na outbox dentro da transação de changeStatus, só se o webhook quer o status | TRANSCRICAO | [09:34] Bruno; [09:40] Bruno; [09:41] Bruno |
+| FDD-FLUXO-02 | `docs/FDD.md` | Requisito Funcional | Worker com polling de 2s, em série, envio com timeout de 10s e marcação do resultado | TRANSCRICAO | [09:10] Larissa; [09:12] Diego; [09:42] Diego |
+| FDD-FLUXO-03 | `docs/FDD.md` | Requisito Funcional | Retry com backoff após falha; evento reagendado pode ser ultrapassado por um mais novo | TRANSCRICAO | [09:15] Diego; [09:17] Diego |
+| FDD-FLUXO-04 | `docs/FDD.md` | Requisito Funcional | Dead letter ao esgotar tentativas e replay manual por ADMIN com log de quem executou | TRANSCRICAO | [09:18] Diego; [09:36] Sofia |
+| FDD-FLUXO-05 | `docs/FDD.md` | Questão em Aberto | Evento preso em PROCESSING se o worker cair; tempo limite e tratamento pendentes | TRANSCRICAO | [09:08] Diego; [09:12] Diego; [09:42] Diego |
+| FDD-CONTRATO-01 | `docs/FDD.md` | Contrato | POST /webhooks: url https, lista de status, secret gerada e devolvida, customerId no body | TRANSCRICAO | [09:23] Sofia; [09:31] Marcos; [09:32] Larissa |
+| FDD-CONTRATO-02 | `docs/FDD.md` | Contrato | GET /webhooks por cliente, sem expor a secret | TRANSCRICAO | [09:33] Bruno |
+| FDD-CONTRATO-03 | `docs/FDD.md` | Contrato | PATCH /webhooks/:id para editar url, status e estado ativo | TRANSCRICAO | [09:33] Bruno |
+| FDD-CONTRATO-04 | `docs/FDD.md` | Contrato | DELETE /webhooks/:id para remover o webhook | TRANSCRICAO | [09:33] Bruno |
+| FDD-CONTRATO-05 | `docs/FDD.md` | Contrato | GET /webhooks/:id/deliveries (últimas 100) e rotação de secret com 24h de convivência | TRANSCRICAO | [09:21] Sofia; [09:34] Marcos |
+| FDD-CONTRATO-06 | `docs/FDD.md` | Contrato | POST /admin/webhooks/dead-letter/:id/replay, só ADMIN | TRANSCRICAO | [09:35] Diego; [09:36] Sofia |
+| FDD-CONTRATO-07 | `docs/FDD.md` | Contrato | Payload JSON enxuto, sem items, com limite de 64KB | TRANSCRICAO | [09:24] Diego; [09:43] Diego |
+| FDD-CONTRATO-08 | `docs/FDD.md` | Contrato | Headers X-Event-Id, X-Webhook-Id, X-Signature, X-Timestamp e Content-Type | TRANSCRICAO | [09:44] Diego; [09:44] Sofia |
+| FDD-CONTRATO-09 | `docs/FDD.md` | Contrato | Tabelas webhooks, webhook_outbox, webhook_dead_letter e webhook_deliveries | TRANSCRICAO | [09:18] Diego; [09:21] Bruno; [09:34] Marcos |
+| FDD-INTEG-01 | `docs/FDD.md` | Decisão | changeStatus chama publishWebhookEvent(tx, ...) dentro da transação, sem injetar repository | TRANSCRICAO | [09:40] Bruno; [09:41] Bruno; [09:41] Diego |
+| FDD-INTEG-02 | `docs/FDD.md` | Decisão | Novos modelos Prisma de webhook, com relação ao Customer | CODIGO | prisma/schema.prisma:40-53 |
+| FDD-INTEG-03 | `docs/FDD.md` | Decisão | buildControllers monta Repository, Service e Controller de webhooks | CODIGO | src/app.ts:26-54 |
+| FDD-INTEG-04 | `docs/FDD.md` | Decisão | Controllers e buildApiRouter registram as rotas de webhooks | CODIGO | src/routes/index.ts:13-30 |
+| FDD-INTEG-05 | `docs/FDD.md` | Decisão | Reuso de authenticate e requireRole('ADMIN') nas rotas de webhooks | CODIGO | src/middlewares/auth.middleware.ts:27; src/middlewares/auth.middleware.ts:49 |
+| FDD-INTEG-06 | `docs/FDD.md` | Decisão | redactPaths passa a mascarar secret e signature | CODIGO | src/shared/logger/index.ts:4-11 |
+| FDD-INTEG-07 | `docs/FDD.md` | Decisão | Novas variáveis do worker entram no envSchema Zod | CODIGO | src/config/env.ts:3-10 |
+| FDD-INTEG-08 | `docs/FDD.md` | Decisão | Novo entry point src/worker.ts nos moldes do server.ts | TRANSCRICAO | [09:11] Larissa; [09:11] Diego |
+| FDD-INTEG-09 | `docs/FDD.md` | Decisão | Novo script worker no package.json; uuid já existe | CODIGO | package.json:10-21 |
+| FDD-INTEG-10 | `docs/FDD.md` | Decisão | beforeEach dos testes limpa também as tabelas de webhook | CODIGO | tests/setup.ts:8-16 |
+| FDD-INTEG-11 | `docs/FDD.md` | Decisão | Erros do módulo estendem AppError com códigos WEBHOOK_* | CODIGO | src/shared/errors/app-error.ts:3-16 |
+| FDD-REGRA-01 | `docs/FDD.md` | Restrição | Timeout de 10s por chamada HTTP; estourar conta como falha | TRANSCRICAO | [09:42] Diego |
+| FDD-REGRA-02 | `docs/FDD.md` | Restrição | 6 envios: 1 inicial e 5 retries com esperas de 1m, 5m, 30m, 2h e 12h | TRANSCRICAO | [09:17] Diego; [09:17] Larissa |
+| FDD-REGRA-03 | `docs/FDD.md` | Restrição | Esgotadas as tentativas, o evento vai à dead letter e só volta por replay | TRANSCRICAO | [09:17] Larissa; [09:18] Diego |
+| FDD-REGRA-04 | `docs/FDD.md` | Restrição | Polling de 2s, em série, worker único; cliente lento atrasa os demais | TRANSCRICAO | [09:10] Larissa; [09:12] Diego; [09:42] Diego |
+| FDD-REGRA-05 | `docs/FDD.md` | Questão em Aberto | Tempo limite para evento preso em PROCESSING não definido | TRANSCRICAO | [09:08] Diego; [09:12] Diego |
+| FDD-REGRA-06 | `docs/FDD.md` | Questão em Aberto | Erro HTTP do cliente que dispensa retry não definido | TRANSCRICAO | [09:15] Diego; [09:18] Diego |
+| FDD-REGRA-07 | `docs/FDD.md` | Restrição | Payload acima de 64KB não é enviado | TRANSCRICAO | [09:23] Sofia; [09:24] Diego; [09:24] Larissa |
+| FDD-REGRA-08 | `docs/FDD.md` | Restrição | Secret anterior vale 24h após a rotação | TRANSCRICAO | [09:21] Sofia; [09:22] Sofia |
+| FDD-REGRA-09 | `docs/FDD.md` | Fora de Escopo | Sem rate limit de saída nesta fase | TRANSCRICAO | [09:38] Diego; [09:39] Larissa |
 
 ## Cobertura
 
-- Itens identificáveis: 69. Com linha no tracker: 69 (100%).
-- Linhas com fonte TRANSCRICAO: 64 (93%).
-- Linhas com fonte CODIGO: 5.
+- Itens identificáveis: 103. Com linha no tracker: 103 (100%).
+- Linhas com fonte TRANSCRICAO: 89 (86%).
+- Linhas com fonte CODIGO: 14.
