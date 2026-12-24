@@ -1,3 +1,47 @@
-# Tracker
+# Tracker de Rastreabilidade
 
-<!-- acompanhamento do trabalho será preenchido posteriormente -->
+Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.md`) ou no código.
+
+| ID | Documento | Tipo | Conteúdo (resumo) | Fonte | Localização |
+| --- | --- | --- | --- | --- | --- |
+| ADR-001 | `docs/adrs/ADR-001-outbox-no-mysql.md` | Decisão | Outbox no MySQL, com evento gravado na mesma transação da mudança de status | TRANSCRICAO | [09:06] Diego; [09:08] Larissa; [09:34] Bruno; [09:40] Bruno; [09:41] Bruno |
+| ADR-001-ALT-01 | `docs/adrs/ADR-001-outbox-no-mysql.md` | Alternativa | Chamada HTTP síncrona no service de pedidos, descartada | TRANSCRICAO | [09:04] Bruno; [09:06] Diego |
+| ADR-001-ALT-02 | `docs/adrs/ADR-001-outbox-no-mysql.md` | Alternativa | Redis Streams ou fila externa, descartada por exigir mais infraestrutura | TRANSCRICAO | [09:07] Larissa; [09:07] Diego |
+| ADR-001-TO-01 | `docs/adrs/ADR-001-outbox-no-mysql.md` | Trade-off | Consistência entre status e evento em troca de mais escrita na transação | TRANSCRICAO | [09:04] Bruno; [09:06] Diego; [09:40] Bruno |
+| ADR-001-TO-02 | `docs/adrs/ADR-001-outbox-no-mysql.md` | Trade-off | Nenhuma mudança sem evento; falha na outbox desfaz a mudança de status | TRANSCRICAO | [09:40] Bruno; [09:41] Diego |
+| ADR-001-TO-03 | `docs/adrs/ADR-001-outbox-no-mysql.md` | Trade-off | Sem infraestrutura nova; linhas entregues acumulam e o arquivamento fica fora do escopo | TRANSCRICAO | [09:07] Diego; [09:08] Diego |
+| ADR-002 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Decisão | Worker único em processo separado, polling de 2s na outbox, ordem só por order_id enquanto houver um worker | TRANSCRICAO | [09:09] Diego; [09:11] Diego; [09:12] Diego; [09:30] Bruno |
+| ADR-002-ALT-01 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Alternativa | Trigger no banco: descartada, só executa SQL e não notifica processo externo | TRANSCRICAO | [09:09] Bruno; [09:09] Diego |
+| ADR-002-ALT-02 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Alternativa | Worker dentro do processo da API: descartada, reiniciar a API pararia o envio | TRANSCRICAO | [09:11] Diego |
+| ADR-002-ALT-03 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Alternativa | Vários workers com partição por order_id ou lock: adiada | TRANSCRICAO | [09:12] Diego; [09:13] Diego |
+| ADR-002-TO-01 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Trade-off | Polling simples em troca de até 2s de atraso e consultas periódicas ao banco | TRANSCRICAO | [09:09] Diego; [09:10] Larissa |
+| ADR-002-TO-02 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Trade-off | Isolamento da API em troca de mais um processo para operar | TRANSCRICAO | [09:11] Diego; [09:11] Larissa |
+| ADR-002-TO-03 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Trade-off | Ordem por pedido sem coordenação em troca de não escalar nem ter ordem global | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
+| ADR-003 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Decisão | 1 envio + 5 retries (1m, 5m, 30m, 2h, 12h), timeout de 10s e DLQ ao esgotar | TRANSCRICAO | [09:17] Diego; [09:17] Larissa; [09:42] Diego |
+| ADR-003-ALT-01 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Alternativa | Apenas 3 retries; descartada por desistir cedo demais | TRANSCRICAO | [09:16] Bruno; [09:16] Diego |
+| ADR-003-ALT-02 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Alternativa | Retry indefinido; descartada por deixar evento pendente para sempre | TRANSCRICAO | [09:15] Diego |
+| ADR-003-TO-01 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Trade-off | Tolera indisponibilidade longa, mas a entrega pode atrasar cerca de 15h | TRANSCRICAO | [09:17] Diego; [09:17] Marcos |
+| ADR-003-TO-02 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Trade-off | Sem evento pendente para sempre, mas exige replay manual ao esgotar os retries | TRANSCRICAO | [09:15] Diego; [09:18] Diego |
+| ADR-003-TO-03 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Trade-off | Worker não fica preso em cliente lento, mas resposta após 10s vira falha | TRANSCRICAO | [09:42] Diego |
+| ADR-004 | `docs/adrs/ADR-004-dead-letter-em-tabela-separada.md` | Decisão | Dead letter em tabela separada; replay manual por endpoint ADMIN, com log de quem executou | TRANSCRICAO | [09:18] Diego; [09:36] Sofia; [09:36] Larissa |
+| ADR-004-ALT-01 | `docs/adrs/ADR-004-dead-letter-em-tabela-separada.md` | Alternativa | Marcar o evento como failed na própria outbox | TRANSCRICAO | [09:17] Larissa; [09:18] Diego |
+| ADR-004-TO-01 | `docs/adrs/ADR-004-dead-letter-em-tabela-separada.md` | Trade-off | Outbox mais limpa e evidência isolada, ao custo de mais uma tabela e movimentação entre tabelas | TRANSCRICAO | [09:18] Diego |
+| ADR-004-TO-02 | `docs/adrs/ADR-004-dead-letter-em-tabela-separada.md` | Trade-off | Controle sobre o que é reenviado, ao custo de intervenção manual de um administrador | TRANSCRICAO | [09:18] Diego; [09:36] Sofia |
+| ADR-005 | `docs/adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md` | Decisão | HMAC-SHA256 do corpo em X-Signature, secret por endpoint gerada pela plataforma, rotação com 24h | TRANSCRICAO | [09:20] Sofia; [09:21] Sofia; [09:22] Sofia; [09:31] Marcos |
+| ADR-005-ALT-01 | `docs/adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md` | Alternativa | Secret global da plataforma, descartada porque o vazamento de uma expõe tudo | TRANSCRICAO | [09:21] Sofia |
+| ADR-005-TO-01 | `docs/adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md` | Trade-off | Origem e integridade verificáveis, ao custo de secret compartilhada e verificação no cliente | TRANSCRICAO | [09:19] Sofia; [09:20] Sofia |
+| ADR-005-TO-02 | `docs/adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md` | Trade-off | Vazamento isolado por endpoint, ao custo de gerir uma secret para cada um | TRANSCRICAO | [09:21] Sofia |
+| ADR-005-TO-03 | `docs/adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md` | Trade-off | Rotação sem quebrar a integração, ao custo da secret antiga ativa por 24h | TRANSCRICAO | [09:21] Sofia |
+| ADR-006 | `docs/adrs/ADR-006-entrega-at-least-once-com-event-id.md` | Decisão | Entrega at-least-once; UUID por evento gerado na outbox, enviado em X-Event-Id para dedup no cliente | TRANSCRICAO | [09:24] Diego; [09:25] Diego; [09:26] Larissa |
+| ADR-006-ALT-01 | `docs/adrs/ADR-006-entrega-at-least-once-com-event-id.md` | Alternativa | Exactly-once, descartada por exigir coordenação dos dois lados e ser muito mais complexa | TRANSCRICAO | [09:25] Diego |
+| ADR-006-TO-01 | `docs/adrs/ADR-006-entrega-at-least-once-com-event-id.md` | Trade-off | Entrega mais simples em troca de possíveis eventos duplicados | TRANSCRICAO | [09:24] Diego; [09:25] Diego |
+| ADR-006-TO-02 | `docs/adrs/ADR-006-entrega-at-least-once-com-event-id.md` | Trade-off | Plataforma sem coordenação com o cliente em troca de ele ficar responsável por deduplicar | TRANSCRICAO | [09:25] Sofia; [09:25] Diego |
+| ADR-007 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Decisão | Renderizar o payload na inserção na outbox e guardá-lo como snapshot | TRANSCRICAO | [09:52] Larissa; [09:52] Diego; [09:52] Bruno |
+| ADR-007-ALT-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Alternativa | Guardar só o order_id e renderizar o payload na hora do envio | TRANSCRICAO | [09:51] Bruno; [09:52] Larissa |
+| ADR-007-TO-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Trade-off | Evento fiel ao momento da mudança, com dados que podem estar desatualizados no envio | TRANSCRICAO | [09:52] Larissa; [09:43] Diego |
+
+## Cobertura
+
+- Itens identificáveis: 35. Com linha no tracker: 35 (100%).
+- Linhas com fonte TRANSCRICAO: 35 (100%).
+- Linhas com fonte CODIGO: 0.
