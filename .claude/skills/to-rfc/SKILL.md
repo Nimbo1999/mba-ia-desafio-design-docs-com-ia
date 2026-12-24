@@ -1,6 +1,6 @@
 ---
 name: to-rfc
-description: Use quando for criar, atualizar ou revisar o RFC (Request for Comments) em docs/RFC.md, ou escrever a proposta técnica de uma feature para a revisão da equipe.
+description: Use quando for criar, atualizar ou revisar o RFC (Request for Comments) em docs/RFC.md, ou escrever a proposta técnica, a proposta de arquitetura ou o documento de design de uma feature para a revisão da equipe.
 ---
 
 # Como escrever um RFC
@@ -23,6 +23,17 @@ Esta skill trata só de **como escrever o arquivo**.
 - Frases curtas e palavras simples.
 - O corpo do RFC fala só da proposta. Não cite reuniões, transcrições, falas nem horários. Nomes de pessoas aparecem só nos Metadados.
 - Escreva apenas o que você sabe. Se faltar conteúdo para uma seção obrigatória, avise o usuário em vez de inventar.
+
+### Origem das informações
+
+Todo item do RFC precisa ter origem na `TRANSCRICAO.md` ou no código. Não invente decisões, alternativas, questões nem restrições.
+
+- Antes de escrever, leia a `TRANSCRICAO.md` e os arquivos do código que a feature toca.
+- Decisão fechada na reunião vira `RFC-DEC`.
+- Ponto descartado vira `RFC-ALT`. Ponto adiado ou sem decisão vira `RFC-QA`.
+- Nunca escreva como decisão ou requisito algo que a reunião descartou ou adiou.
+- Quando a proposta reaproveita um padrão do código existente, diga isso em uma frase na decisão. O detalhe fica no FDD.
+- O corpo do RFC não cita a reunião. A origem de cada item fica no `docs/TRACKER.md`.
 
 ### O que fica no FDD, e não no RFC
 
@@ -64,7 +75,9 @@ Todas são obrigatórias, nesta ordem. O exemplo é **fictício** (sistema de um
 
 **Inclua:** autor (nome e papel), status, data e revisores (nome e papel).
 
-O status é um destes valores: `Rascunho`, `Em revisão`, `Aceito` ou `Rejeitado`. A data é a do dia em que o documento é criado ou atualizado, no formato `AAAA-MM-DD`.
+O status é um destes valores: `Rascunho`, `Em revisão`, `Aceito` ou `Rejeitado`. O RFC é enviado à equipe para revisão, então use `Em revisão`, salvo se o usuário pedir outro. A data é a do dia em que o documento é criado ou atualizado, no formato `AAAA-MM-DD`.
+
+Os revisores são os participantes da reunião, com o papel de cada um. Tire nomes e papéis da `TRANSCRICAO.md`. Se o autor não estiver claro, pergunte ao usuário.
 
 ```markdown
 ## Metadados
@@ -125,9 +138,9 @@ A devolução registra que há um aviso a enviar. Um processo separado lê esses
 
 ### Alternativas consideradas
 
-**Inclua:** pelo menos 2 opções reais, que alguém poderia mesmo ter escolhido. Diga o que cada uma é e o trade-off que levou ao descarte.
+**Inclua:** pelo menos 2 opções reais, que foram discutidas e descartadas na reunião. Diga o que cada uma é e o trade-off que levou ao descarte.
 
-**Não inclua:** opção absurda só para preencher a seção, nem a própria proposta.
+**Não inclua:** opção inventada ou absurda só para preencher a seção, nem a própria proposta. Se a transcrição tiver menos de 2 alternativas descartadas, avise o usuário.
 
 ```markdown
 ## Alternativas consideradas
@@ -138,9 +151,9 @@ A devolução registra que há um aviso a enviar. Um processo separado lê esses
 
 ### Questões em aberto
 
-**Inclua:** os pontos levantados que não foram decididos ou que foram adiados. Para cada um, diga o que falta decidir e, se souber, quem decide ou quando.
+**Inclua:** pelo menos 2 pontos levantados na reunião que não foram decididos ou que foram adiados. Para cada um, diga o que falta decidir e, se souber, quem decide ou quando.
 
-**Não inclua:** pontos já decididos.
+**Não inclua:** pontos já decididos, nem dúvidas inventadas. Se a transcrição tiver menos de 2 pontos em aberto, avise o usuário.
 
 ```markdown
 ## Questões em aberto
@@ -183,8 +196,9 @@ Três partes, todas obrigatórias:
 **Regras dos links:**
 
 - Todo link e todo caminho citado no RFC precisa existir no repositório. Confira os arquivos em `docs/adrs/` antes de escrever.
+- O RFC deve linkar pelo menos 2 ADRs. Linke todo ADR que se relaciona com uma decisão da proposta.
 - Se uma decisão ainda não tem ADR, não crie o link. Avise o usuário quais ADRs estão faltando.
-- Se não houver ADR relacionado, escreva `Nenhuma.`
+- Se não existir nenhum ADR em `docs/adrs/`, escreva `Nenhuma.` e avise o usuário que o RFC não cumpre o mínimo de 2 links. Recomende criar os ADRs antes, com a skill `to-adr`.
 
 ```markdown
 ## Decisões relacionadas
@@ -204,15 +218,21 @@ Os nomes, datas e links acima também são fictícios.
 | Só uma alternativa, ou alternativa sem motivo do descarte | Pelo menos 2, cada uma com o trade-off que levou ao descarte |
 | Questão em aberto que já foi decidida | Mova para a Proposta técnica como `RFC-DEC-NN` |
 | Link para um ADR que não existe | Remova o link e avise o usuário |
+| Alternativa ou questão em aberto que não veio da reunião | Remova e avise o usuário. Só entra o que está na transcrição |
+| Item descartado ou adiado escrito como decisão | Mova para Alternativas ou Questões em aberto |
 | Resumo longo, que repete o Contexto | No máximo 4 linhas: problema e proposta |
 
 ## Confira antes de terminar
 
 - [ ] O arquivo é `docs/RFC.md` e tem no máximo ~200 linhas.
 - [ ] Título, Metadados, Resumo (TL;DR), Contexto e problema, Proposta técnica, Alternativas consideradas, Questões em aberto, Impacto e riscos (Impacto, Riscos, Trade-offs) e Decisões relacionadas, nesta ordem.
-- [ ] Os Metadados têm autor, status, data e revisores.
+- [ ] Os Metadados têm autor, status, data e revisores. Os revisores são os participantes da reunião.
 - [ ] Decisões, alternativas, questões em aberto e trade-offs têm ID visível e sem repetição.
-- [ ] Pelo menos 2 alternativas, cada uma com o motivo do descarte.
+- [ ] Pelo menos 2 alternativas discutidas na reunião, cada uma com o motivo do descarte.
+- [ ] Pelo menos 2 questões em aberto, vindas de pontos adiados ou sem decisão na reunião.
+- [ ] Pelo menos 2 ADRs linkados, todos existentes em `docs/adrs/`.
+- [ ] Nenhum item descartado ou adiado aparece como decisão.
+- [ ] Todo item tem origem na transcrição ou no código.
 - [ ] Pelo menos um risco e um trade-off.
 - [ ] Nenhum detalhe de implementação que pertence ao FDD.
 - [ ] Nenhuma menção a reunião, transcrição, falas ou horários fora dos Metadados.
