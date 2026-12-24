@@ -1,3 +1,92 @@
-# RFC — Request for Comments
+# RFC — Webhooks de notificação de status de pedidos
 
-<!-- documento a ser elaborado -->
+## Metadados
+
+| Campo | Valor |
+| --- | --- |
+| Autor | Larissa (Tech Lead) |
+| Status | Em revisão |
+| Data | 2026-12-24 |
+| Revisores | Marcos (Product Manager), Bruno (Engenheiro Pleno, time de Pedidos), Diego (Engenheiro Sênior, time de Plataforma), Sofia (Engenheira de Segurança) |
+
+## Resumo (TL;DR)
+
+Clientes B2B consultam `GET /orders` de tempos em tempos para saber se um pedido mudou de status. Isso é lento e caro para eles.
+Propomos enviar um webhook assinado ao cliente a cada mudança de status. O evento é gravado na mesma transação da mudança, e um worker separado faz o envio.
+
+## Contexto e problema
+
+Hoje três clientes B2B (Atlas Comercial, MaxDistribuição e Nova Cargo) fazem polling em `GET /orders` para acompanhar seus pedidos.
+A integração fica lenta e cara, e a Atlas pode migrar para a concorrência se a entrega passar do fim do trimestre.
+Para eles, "tempo real" significa avisar em menos de 10 segundos. Só a plataforma envia; os clientes não mandam eventos de volta.
+A mudança de status em `OrderService.changeStatus` já é uma transação pesada: atualiza o pedido, grava o histórico e mexe no estoque.
+O endpoint do cliente é externo e pode ficar lento ou fora do ar.
+A equipe é pequena, e a aplicação só tem o MySQL, sem filas, workers ou notificações externas.
+O prazo estimado é de três sprints, com a revisão de segurança incluída no fim.
+
+## Proposta técnica
+
+Ao mudar o status de um pedido, a mesma transação registra um evento em uma outbox no MySQL. Um worker separado lê a outbox e envia o webhook assinado ao cliente.
+A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos módulos atuais. Reaproveita `AppError`, os códigos de erro (com prefixo `WEBHOOK_`), o Pino, o error middleware e o `requireRole`.
+
+- **RFC-DEC-01** — Gravar o evento em uma tabela outbox no MySQL atual, na mesma transação da mudança de status. Se a gravação falhar, a mudança é desfeita. Só se grava o evento quando algum webhook do cliente quer aquele status. ([ADR-001](adrs/ADR-001-outbox-no-mysql.md))
+- **RFC-DEC-02** — Enviar os eventos por um worker único, em processo separado da API, que consulta a outbox em intervalos curtos. A ordem é garantida só por pedido, enquanto houver um único worker. ([ADR-002](adrs/ADR-002-worker-unico-separado-com-polling.md))
+- **RFC-DEC-03** — Repetir o envio com backoff exponencial quando falhar, com limite de tentativas e tempo máximo por chamada. Ao esgotar as tentativas, o evento sai da fila. ([ADR-003](adrs/ADR-003-retry-com-backoff-exponencial.md))
+- **RFC-DEC-04** — Guardar os eventos esgotados em uma tabela separada (dead letter). Um endpoint exclusivo para `ADMIN` recoloca o evento na fila e registra quem fez o replay. ([ADR-004](adrs/ADR-004-dead-letter-em-tabela-separada.md))
+- **RFC-DEC-05** — Assinar o corpo do envio com HMAC-SHA256, com uma secret própria por endpoint, gerada pela plataforma. A secret pode ser rotacionada, e a antiga continua válida por um período de transição. ([ADR-005](adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md))
+- **RFC-DEC-06** — Garantir entrega at-least-once. Cada evento tem um UUID único, enviado em um header, para o cliente deduplicar. ([ADR-006](adrs/ADR-006-entrega-at-least-once-com-event-id.md))
+- **RFC-DEC-07** — Renderizar o payload na hora de gravar na outbox e guardá-lo como snapshot do estado do pedido naquele momento. ([ADR-007](adrs/ADR-007-payload-renderizado-na-insercao.md))
+- **RFC-DEC-08** — O cliente gerencia seus webhooks pela API: criar, listar, editar e remover, escolhendo quais status quer receber. Também consulta o histórico de entregas. Qualquer usuário autenticado acessa essa configuração. Só https é aceito, e o payload tem tamanho máximo.
+
+## Alternativas consideradas
+
+- **RFC-ALT-01** — Chamar o cliente de forma síncrona dentro do service de pedidos. Descartada: um cliente lento travaria a mudança de status, e um cliente fora do ar forçaria a escolher entre desfazer a mudança e perder o aviso.
+- **RFC-ALT-02** — Usar Redis Streams ou outra fila externa. Descartada: exige operar infraestrutura nova, excessiva para uma equipe pequena.
+- **RFC-ALT-03** — Usar trigger do banco para acordar o worker. Descartada: a trigger só executa SQL e não avisa um processo externo.
+- **RFC-ALT-04** — Rodar o worker dentro do processo da API. Descartada: reiniciar a API pararia o envio.
+- **RFC-ALT-05** — Tentar de novo sem limite, ou com poucas tentativas. Descartada: o retry sem limite deixa evento pendente para sempre, e poucas tentativas desistem cedo demais diante de uma manutenção longa do cliente.
+- **RFC-ALT-06** — Usar uma secret global da plataforma. Descartada: o vazamento de uma secret expõe todos os clientes.
+- **RFC-ALT-07** — Garantir entrega exactly-once. Descartada: exige coordenação dos dois lados e é muito mais complexa.
+
+## Questões em aberto
+
+- **RFC-QA-01** — Precisamos limitar a taxa de envio por cliente? Muitos pedidos mudando de status ao mesmo tempo geram muitas chamadas. Decisão: observar o uso e decidir se virar problema.
+- **RFC-QA-02** — Como avisar o cliente quando o webhook dele está falhando, por exemplo por e-mail? Fora desta fase. Pode voltar na próxima, depois de medir o impacto.
+- **RFC-QA-03** — Como escalar para mais de um worker? Hoje a ordem por pedido depende de um único worker. Partição por pedido ou lock ficam para quando houver necessidade.
+- **RFC-QA-04** — Quando e como arquivar os eventos já entregues? Fora do escopo desta feature.
+- **RFC-QA-05** — Quando restringir o acesso à configuração de webhooks por papel? Hoje qualquer usuário autenticado acessa. Pode ser endurecido mais adiante, com a segurança.
+
+## Impacto e riscos
+
+### Impacto
+
+- Os clientes passam a receber o status em segundos, sem polling.
+- `OrderService.changeStatus` ganha uma gravação na outbox dentro da transação.
+- A equipe passa a operar um processo novo (o worker), com um novo entry point e script próprio, além da API.
+- Surgem novas tabelas e um novo módulo de webhooks na API. O dashboard visual para o cliente fica fora do escopo: só há endpoints.
+- A Sofia precisa de dias reservados para revisar o código de segurança antes do deploy.
+
+### Riscos
+
+- Um único worker é ponto único de falha no envio. Reduzir com monitoramento e reinício automático do processo.
+- A outbox pode crescer, já que o arquivamento está fora do escopo. Reduzir acompanhando o tamanho e tratando o arquivamento na próxima fase.
+- Falhas de segurança na assinatura ou na geração de secret expõem dados de pedidos. Reduzir com a revisão de segurança antes do deploy.
+- O cliente pode não deduplicar eventos. Reduzir documentando o comportamento at-least-once no portal de desenvolvedores.
+
+### Trade-offs
+
+- **RFC-TO-01** — Ganhamos consistência entre status e evento sem infraestrutura nova, pagamos com mais escrita na transação de mudança de status.
+- **RFC-TO-02** — Ganhamos um envio simples, com isolamento da API, pagamos com até alguns segundos de atraso e um processo a mais para operar.
+- **RFC-TO-03** — Ganhamos tolerância a clientes fora do ar por longos períodos, pagamos com entregas que podem atrasar muitas horas e com replay manual para o que esgotar as tentativas.
+- **RFC-TO-04** — Ganhamos entrega sem coordenação com o cliente, pagamos com a chance de eventos duplicados, que o cliente precisa deduplicar.
+- **RFC-TO-05** — Ganhamos a ordem por pedido sem coordenação, pagamos com a falta de ordem global e de escala horizontal do worker.
+
+## Decisões relacionadas
+
+- [ADR-001](adrs/ADR-001-outbox-no-mysql.md): outbox no MySQL, gravada na mesma transação da mudança de status.
+- [ADR-002](adrs/ADR-002-worker-unico-separado-com-polling.md): worker único em processo separado, com polling.
+- [ADR-003](adrs/ADR-003-retry-com-backoff-exponencial.md): retry com backoff exponencial e envio à dead letter ao esgotar.
+- [ADR-004](adrs/ADR-004-dead-letter-em-tabela-separada.md): dead letter em tabela separada, com replay manual restrito a `ADMIN`.
+- [ADR-005](adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md): assinatura HMAC-SHA256 com secret por endpoint e rotação.
+- [ADR-006](adrs/ADR-006-entrega-at-least-once-com-event-id.md): entrega at-least-once, com identificador único por evento.
+- [ADR-007](adrs/ADR-007-payload-renderizado-na-insercao.md): payload renderizado e guardado como snapshot na inserção.

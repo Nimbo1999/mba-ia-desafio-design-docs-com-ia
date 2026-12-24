@@ -39,9 +39,34 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | ADR-007 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Decisão | Renderizar o payload na inserção na outbox e guardá-lo como snapshot | TRANSCRICAO | [09:52] Larissa; [09:52] Diego; [09:52] Bruno |
 | ADR-007-ALT-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Alternativa | Guardar só o order_id e renderizar o payload na hora do envio | TRANSCRICAO | [09:51] Bruno; [09:52] Larissa |
 | ADR-007-TO-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Trade-off | Evento fiel ao momento da mudança, com dados que podem estar desatualizados no envio | TRANSCRICAO | [09:52] Larissa; [09:43] Diego |
+| RFC-DEC-01 | `docs/RFC.md` | Decisão | Outbox no MySQL gravada na mesma transação da mudança de status; só grava se algum webhook quer o status | TRANSCRICAO | [09:06] Diego; [09:34] Bruno; [09:40] Bruno; [09:41] Diego |
+| RFC-DEC-02 | `docs/RFC.md` | Decisão | Worker único em processo separado da API, com polling na outbox; ordem só por pedido | TRANSCRICAO | [09:09] Diego; [09:11] Diego; [09:12] Diego; [09:13] Larissa |
+| RFC-DEC-03 | `docs/RFC.md` | Decisão | Retry com backoff exponencial, limite de tentativas e timeout por chamada | TRANSCRICAO | [09:15] Diego; [09:17] Larissa; [09:42] Diego |
+| RFC-DEC-04 | `docs/RFC.md` | Decisão | Dead letter em tabela separada; replay só por ADMIN, com registro de quem executou | TRANSCRICAO | [09:18] Diego; [09:36] Sofia; [09:36] Larissa |
+| RFC-DEC-05 | `docs/RFC.md` | Decisão | HMAC-SHA256 com secret por endpoint gerada pela plataforma e rotação com período de transição | TRANSCRICAO | [09:20] Sofia; [09:21] Sofia; [09:22] Sofia |
+| RFC-DEC-06 | `docs/RFC.md` | Decisão | Entrega at-least-once com UUID por evento em header para dedup no cliente | TRANSCRICAO | [09:25] Diego; [09:26] Larissa |
+| RFC-DEC-07 | `docs/RFC.md` | Decisão | Payload renderizado na gravação da outbox, como snapshot do pedido | TRANSCRICAO | [09:52] Larissa; [09:52] Diego; [09:52] Bruno |
+| RFC-DEC-08 | `docs/RFC.md` | Decisão | CRUD de webhooks e histórico de entregas pela API, filtro de status, só https, limite de payload, qualquer role autenticada | TRANSCRICAO | [09:31] Marcos; [09:33] Bruno; [09:34] Marcos; [09:23] Sofia; [09:24] Larissa; [09:37] Sofia |
+| RFC-ALT-01 | `docs/RFC.md` | Alternativa | Chamada HTTP síncrona no service de pedidos, descartada | TRANSCRICAO | [09:04] Bruno; [09:06] Diego |
+| RFC-ALT-02 | `docs/RFC.md` | Alternativa | Redis Streams ou fila externa, descartada por exigir mais infraestrutura | TRANSCRICAO | [09:07] Larissa; [09:07] Diego |
+| RFC-ALT-03 | `docs/RFC.md` | Alternativa | Trigger no banco para acordar o worker, descartada: só executa SQL | TRANSCRICAO | [09:09] Bruno; [09:09] Diego |
+| RFC-ALT-04 | `docs/RFC.md` | Alternativa | Worker dentro do processo da API, descartada | TRANSCRICAO | [09:11] Diego |
+| RFC-ALT-05 | `docs/RFC.md` | Alternativa | Retry indefinido ou com poucas tentativas, descartado | TRANSCRICAO | [09:15] Diego; [09:16] Bruno; [09:16] Diego |
+| RFC-ALT-06 | `docs/RFC.md` | Alternativa | Secret global da plataforma, descartada: vazamento expõe todos | TRANSCRICAO | [09:21] Sofia |
+| RFC-ALT-07 | `docs/RFC.md` | Alternativa | Exactly-once, descartada por exigir coordenação e ser mais complexa | TRANSCRICAO | [09:25] Diego |
+| RFC-QA-01 | `docs/RFC.md` | Questão em Aberto | Limitar a taxa de envio por cliente: observar e decidir depois | TRANSCRICAO | [09:38] Diego; [09:39] Diego; [09:39] Larissa |
+| RFC-QA-02 | `docs/RFC.md` | Questão em Aberto | Avisar o cliente por e-mail quando o webhook falha: adiado para próxima fase | TRANSCRICAO | [09:37] Marcos; [09:37] Larissa |
+| RFC-QA-03 | `docs/RFC.md` | Questão em Aberto | Escalar para vários workers: partição por pedido ou lock, adiado | TRANSCRICAO | [09:13] Bruno; [09:13] Diego |
+| RFC-QA-04 | `docs/RFC.md` | Questão em Aberto | Arquivar eventos já entregues: fora do escopo desta feature | TRANSCRICAO | [09:08] Diego |
+| RFC-QA-05 | `docs/RFC.md` | Questão em Aberto | Restringir por papel o acesso à configuração de webhooks: adiado | TRANSCRICAO | [09:36] Marcos; [09:37] Sofia |
+| RFC-TO-01 | `docs/RFC.md` | Trade-off | Consistência entre status e evento sem infra nova, ao custo de mais escrita na transação | TRANSCRICAO | [09:04] Bruno; [09:07] Diego; [09:40] Bruno |
+| RFC-TO-02 | `docs/RFC.md` | Trade-off | Envio simples e API isolada, ao custo de atraso de segundos e mais um processo | TRANSCRICAO | [09:10] Larissa; [09:11] Diego |
+| RFC-TO-03 | `docs/RFC.md` | Trade-off | Tolerância a clientes fora do ar, ao custo de atraso de horas e replay manual | TRANSCRICAO | [09:17] Diego; [09:17] Marcos; [09:18] Diego |
+| RFC-TO-04 | `docs/RFC.md` | Trade-off | Entrega sem coordenação com o cliente, ao custo de eventos duplicados | TRANSCRICAO | [09:24] Diego; [09:25] Sofia; [09:25] Diego |
+| RFC-TO-05 | `docs/RFC.md` | Trade-off | Ordem por pedido sem coordenação, ao custo de sem ordem global nem escala | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
 
 ## Cobertura
 
-- Itens identificáveis: 35. Com linha no tracker: 35 (100%).
-- Linhas com fonte TRANSCRICAO: 35 (100%).
+- Itens identificáveis: 60. Com linha no tracker: 60 (100%).
+- Linhas com fonte TRANSCRICAO: 60 (100%).
 - Linhas com fonte CODIGO: 0.
