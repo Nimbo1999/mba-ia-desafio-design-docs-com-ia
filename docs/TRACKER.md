@@ -109,7 +109,7 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | FDD-REGRA-10 | `docs/FDD.md` | Questão em Aberto | Tamanho do lote buscado pelo worker a cada 2s não definido | TRANSCRICAO | [09:08] Diego |
 | PRD-MET-01 | `docs/PRD.md` | Métrica | Aviso em menos de 10s após a mudança de status, com o cliente respondendo normalmente | TRANSCRICAO | [09:02] Marcos; [09:09] Diego |
 | PRD-MET-02 | `docs/PRD.md` | Métrica | Zero mudanças de status sem aviso registrado quando o webhook quer o status | TRANSCRICAO | [09:40] Bruno; [09:41] Diego |
-| PRD-MET-03 | `docs/PRD.md` | Métrica | Os 3 clientes que pediram a feature (Atlas, MaxDistribuição, Nova Cargo) com webhook ativo | TRANSCRICAO | [09:00] Marcos |
+| PRD-MET-03 | `docs/PRD.md` | Métrica | Os 3 clientes que pediram a feature (Atlas, MaxDistribuição, Nova Cargo) com webhook ativo, Atlas até o fim de novembro | TRANSCRICAO | [09:00] Marcos; [09:45] Marcos |
 | PRD-FORA-01 | `docs/PRD.md` | Fora de Escopo | Aviso por e-mail ao cliente quando o webhook falha: próxima fase, após medir impacto | TRANSCRICAO | [09:37] Marcos; [09:37] Larissa |
 | PRD-FORA-02 | `docs/PRD.md` | Fora de Escopo | Limite de envios por cliente: observar e decidir se virar problema | TRANSCRICAO | [09:38] Diego; [09:39] Larissa |
 | PRD-FORA-03 | `docs/PRD.md` | Fora de Escopo | Painel visual para o cliente: projeto separado do time de frontend | TRANSCRICAO | [09:39] Marcos; [09:40] Larissa |
@@ -122,7 +122,7 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | PRD-FR-01 | `docs/PRD.md` | Requisito Funcional | Cadastrar webhook com URL https e lista de status | TRANSCRICAO | [09:23] Sofia; [09:31] Marcos |
 | PRD-FR-02 | `docs/PRD.md` | Requisito Funcional | Secret gerada pela plataforma e devolvida na criação | TRANSCRICAO | [09:21] Sofia; [09:31] Marcos |
 | PRD-FR-03 | `docs/PRD.md` | Requisito Funcional | Listar, editar e remover webhooks de um cliente | TRANSCRICAO | [09:33] Bruno |
-| PRD-FR-04 | `docs/PRD.md` | Requisito Funcional | Avisar a cada mudança de status, só dos status que o webhook escolheu | TRANSCRICAO | [09:33] Marcos; [09:34] Bruno |
+| PRD-FR-04 | `docs/PRD.md` | Requisito Funcional | Avisar a cada mudança de status, só dos status que o webhook escolheu; criação de pedido não gera aviso | TRANSCRICAO | [09:33] Marcos; [09:34] Bruno |
 | PRD-FR-05 | `docs/PRD.md` | Requisito Funcional | Nenhuma mudança de status sem aviso: falha ao registrar desfaz a mudança | TRANSCRICAO | [09:40] Bruno; [09:41] Diego |
 | PRD-FR-06 | `docs/PRD.md` | Requisito Funcional | Conteúdo do aviso: ids, tipo, data, status anterior e novo, cliente e total, sem itens | TRANSCRICAO | [09:43] Diego |
 | PRD-FR-07 | `docs/PRD.md` | Requisito Funcional | Aviso reflete o estado do pedido no momento da mudança | TRANSCRICAO | [09:52] Larissa; [09:52] Diego |
@@ -134,7 +134,6 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | PRD-FR-13 | `docs/PRD.md` | Requisito Funcional | Gerar chave nova com a antiga válida por 24h | TRANSCRICAO | [09:21] Sofia; [09:22] Sofia |
 | PRD-FR-14 | `docs/PRD.md` | Requisito Funcional | Histórico das últimas 100 entregas com resultado, conteúdo, resposta e tempo | TRANSCRICAO | [09:34] Marcos |
 | PRD-FR-15 | `docs/PRD.md` | Requisito Funcional | Recusar cadastro de endereço que não seja https | TRANSCRICAO | [09:23] Sofia |
-| PRD-FR-16 | `docs/PRD.md` | Requisito Funcional | Não enviar aviso acima de 64KB e devolver erro | TRANSCRICAO | [09:23] Sofia; [09:24] Diego; [09:24] Larissa |
 | PRD-NFR-01 | `docs/PRD.md` | Requisito Não Funcional | Aviso em menos de 10s com o cliente respondendo normalmente | TRANSCRICAO | [09:02] Marcos; [09:09] Diego |
 | PRD-NFR-02 | `docs/PRD.md` | Requisito Não Funcional | Mudança de status independe do sistema do cliente e não fica mais lenta por ele | TRANSCRICAO | [09:04] Bruno; [09:06] Diego |
 | PRD-NFR-03 | `docs/PRD.md` | Requisito Não Funcional | Tentativas por cerca de 15h antes da falha definitiva | TRANSCRICAO | [09:17] Diego; [09:17] Marcos |
@@ -143,11 +142,12 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | PRD-NFR-06 | `docs/PRD.md` | Requisito Não Funcional | Chave de segurança fora dos logs; o logger hoje não mascara o campo | CODIGO | src/shared/logger/index.ts:4-11 |
 | PRD-NFR-07 | `docs/PRD.md` | Requisito Não Funcional | Reenvio da dead letter restrito ao papel ADMIN | TRANSCRICAO | [09:36] Sofia; [09:36] Larissa |
 | PRD-NFR-08 | `docs/PRD.md` | Requisito Não Funcional | Ordem por pedido enquanto houver um único worker | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
-| PRD-NFR-09 | `docs/PRD.md` | Requisito Não Funcional | Pelo menos 2 dias úteis para a revisão de segurança antes do deploy | TRANSCRICAO | [09:46] Sofia; [09:47] Larissa |
+| PRD-NFR-10 | `docs/PRD.md` | Requisito Não Funcional | Aviso acima de 64KB não é enviado: recusa com erro, sem truncar | TRANSCRICAO | [09:23] Sofia; [09:24] Diego; [09:24] Larissa |
 | PRD-RESTR-01 | `docs/PRD.md` | Restrição | Entrega em 3 sprints, com a revisão de segurança no fim | TRANSCRICAO | [09:46] Larissa; [09:47] Larissa |
-| PRD-RESTR-02 | `docs/PRD.md` | Restrição | Atlas espera a feature até o prazo combinado; Marcos confirma a data com ela | TRANSCRICAO | [09:45] Marcos; [09:47] Marcos |
+| PRD-RESTR-02 | `docs/PRD.md` | Restrição | Atlas espera a feature até o fim de novembro, sob risco de migrar para a concorrência | TRANSCRICAO | [09:45] Marcos; [09:47] Marcos |
 | PRD-RESTR-03 | `docs/PRD.md` | Restrição | Equipe pequena, sem infraestrutura nova além do MySQL e de um processo de envio | TRANSCRICAO | [09:07] Diego; [09:11] Diego |
 | PRD-RESTR-04 | `docs/PRD.md` | Restrição | Reaproveitar padrões atuais: AppError, Pino, error middleware, módulos e requireRole | TRANSCRICAO | [09:30] Larissa; [09:36] Larissa |
+| PRD-RESTR-05 | `docs/PRD.md` | Restrição | Pelo menos 2 dias úteis reservados para a revisão de segurança antes do deploy | TRANSCRICAO | [09:46] Sofia; [09:47] Larissa |
 
 ## Cobertura
 
