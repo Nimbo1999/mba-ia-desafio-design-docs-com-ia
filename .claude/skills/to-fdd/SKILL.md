@@ -113,7 +113,7 @@ Duas listas: **Dentro do escopo** e **Fora do escopo**. Nas exclusões, diga o m
 
 ### Fluxos detalhados
 
-**Inclua:** cada fluxo com ID, em passos numerados. Diga quem faz cada passo e o que acontece quando ele falha. Cubra o caminho feliz e os caminhos de erro (retry, fila de falhas).
+**Inclua:** cada fluxo com ID, em passos numerados. Diga quem faz cada passo e o que acontece quando ele falha. Cubra o caminho feliz e os caminhos de erro (retry, fila de falhas). Na feature de webhooks, no mínimo estes quatro fluxos: criação do evento na outbox, processamento pelo worker, retry e DLQ.
 
 ```markdown
 ## Fluxos detalhados
@@ -141,7 +141,7 @@ Duas listas: **Dentro do escopo** e **Fora do escopo**. Nas exclusões, diga o m
 
 ### Contratos públicos
 
-**Inclua:** cada endpoint com ID, método e caminho, headers, payload de exemplo, status codes e semântica (o que a chamada faz e se pode ser repetida). Inclua também tabelas novas e payloads enviados para fora.
+**Inclua:** cada endpoint com ID, método e caminho, headers, payload de exemplo de **request e de response** (se não há body, escreva "vazio"), status codes e semântica (o que a chamada faz e se pode ser repetida). Inclua também tabelas novas e payloads enviados para fora. Na feature de webhooks, documente **pelo menos 4 endpoints HTTP**.
 
 ```markdown
 ## Contratos públicos
@@ -325,7 +325,7 @@ Três partes: **Métricas**, **Logs** e **Tracing**. Dê o nome exato de cada m�
 - [ ] O arquivo é `docs/FDD.md` e tem no máximo ~400 linhas.
 - [ ] Título, Metadados e as 12 seções, nesta ordem: Contexto e motivação técnica, Objetivos técnicos, Escopo e exclusões, Fluxos detalhados, Contratos públicos, Matriz de erros previstos, Estratégias de resiliência, Integração com o sistema existente, Observabilidade, Dependências e compatibilidade, Critérios de aceite técnicos, Riscos e mitigação. Depois, Referências.
 - [ ] Fluxos, contratos, regras e integrações têm ID visível e sem repetição.
-- [ ] Todo endpoint tem headers, payload de exemplo, status codes e semântica.
+- [ ] Todo endpoint tem headers, payload de exemplo (request e response), status codes e semântica. Webhooks: pelo menos 4 endpoints.
 - [ ] Todo código de erro segue o padrão `WEBHOOK_*` (ou o prefixo da feature).
 - [ ] Toda regra de resiliência tem número exato.
 - [ ] A Integração cita pelo menos 4 caminhos, e todo caminho citado existe no repositório.
