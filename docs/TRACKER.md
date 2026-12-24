@@ -107,9 +107,50 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | FDD-REGRA-08 | `docs/FDD.md` | Restrição | Secret anterior vale 24h após a rotação | TRANSCRICAO | [09:21] Sofia; [09:22] Sofia |
 | FDD-REGRA-09 | `docs/FDD.md` | Fora de Escopo | Sem rate limit de saída nesta fase | TRANSCRICAO | [09:38] Diego; [09:39] Larissa |
 | FDD-REGRA-10 | `docs/FDD.md` | Questão em Aberto | Tamanho do lote buscado pelo worker a cada 2s não definido | TRANSCRICAO | [09:08] Diego |
+| PRD-MET-01 | `docs/PRD.md` | Métrica | Aviso em menos de 10s após a mudança de status, com o cliente respondendo normalmente | TRANSCRICAO | [09:02] Marcos; [09:09] Diego |
+| PRD-MET-02 | `docs/PRD.md` | Métrica | Zero mudanças de status sem aviso registrado quando o webhook quer o status | TRANSCRICAO | [09:40] Bruno; [09:41] Diego |
+| PRD-MET-03 | `docs/PRD.md` | Métrica | Os 3 clientes que pediram a feature (Atlas, MaxDistribuição, Nova Cargo) com webhook ativo | TRANSCRICAO | [09:00] Marcos |
+| PRD-FORA-01 | `docs/PRD.md` | Fora de Escopo | Aviso por e-mail ao cliente quando o webhook falha: próxima fase, após medir impacto | TRANSCRICAO | [09:37] Marcos; [09:37] Larissa |
+| PRD-FORA-02 | `docs/PRD.md` | Fora de Escopo | Limite de envios por cliente: observar e decidir se virar problema | TRANSCRICAO | [09:38] Diego; [09:39] Larissa |
+| PRD-FORA-03 | `docs/PRD.md` | Fora de Escopo | Painel visual para o cliente: projeto separado do time de frontend | TRANSCRICAO | [09:39] Marcos; [09:40] Larissa |
+| PRD-FORA-04 | `docs/PRD.md` | Fora de Escopo | Ordem global entre pedidos: clientes só querem saber de cada pedido | TRANSCRICAO | [09:13] Larissa; [09:14] Marcos |
+| PRD-FORA-05 | `docs/PRD.md` | Fora de Escopo | Entrega exactly-once: exige coordenação dos dois lados e é muito mais complexa | TRANSCRICAO | [09:25] Diego |
+| PRD-FORA-06 | `docs/PRD.md` | Fora de Escopo | Receber eventos dos clientes: o fluxo é só de saída | TRANSCRICAO | [09:02] Marcos; [09:03] Sofia |
+| PRD-FORA-07 | `docs/PRD.md` | Fora de Escopo | Arquivamento de avisos já entregues: fora do escopo desta feature | TRANSCRICAO | [09:08] Diego |
+| PRD-FORA-08 | `docs/PRD.md` | Fora de Escopo | Vários workers em paralelo: problema do futuro | TRANSCRICAO | [09:13] Diego; [09:13] Larissa |
+| PRD-FORA-09 | `docs/PRD.md` | Fora de Escopo | Itens do pedido no aviso: payload enxuto, cliente consulta o pedido | TRANSCRICAO | [09:43] Diego; [09:44] Bruno |
+| PRD-FR-01 | `docs/PRD.md` | Requisito Funcional | Cadastrar webhook com URL https e lista de status | TRANSCRICAO | [09:23] Sofia; [09:31] Marcos |
+| PRD-FR-02 | `docs/PRD.md` | Requisito Funcional | Secret gerada pela plataforma e devolvida na criação | TRANSCRICAO | [09:21] Sofia; [09:31] Marcos |
+| PRD-FR-03 | `docs/PRD.md` | Requisito Funcional | Listar, editar e remover webhooks de um cliente | TRANSCRICAO | [09:33] Bruno |
+| PRD-FR-04 | `docs/PRD.md` | Requisito Funcional | Avisar a cada mudança de status, só dos status que o webhook escolheu | TRANSCRICAO | [09:33] Marcos; [09:34] Bruno |
+| PRD-FR-05 | `docs/PRD.md` | Requisito Funcional | Nenhuma mudança de status sem aviso: falha ao registrar desfaz a mudança | TRANSCRICAO | [09:40] Bruno; [09:41] Diego |
+| PRD-FR-06 | `docs/PRD.md` | Requisito Funcional | Conteúdo do aviso: ids, tipo, data, status anterior e novo, cliente e total, sem itens | TRANSCRICAO | [09:43] Diego |
+| PRD-FR-07 | `docs/PRD.md` | Requisito Funcional | Aviso reflete o estado do pedido no momento da mudança | TRANSCRICAO | [09:52] Larissa; [09:52] Diego |
+| PRD-FR-08 | `docs/PRD.md` | Requisito Funcional | Aviso assinado com a chave própria do webhook | TRANSCRICAO | [09:19] Sofia; [09:20] Sofia; [09:21] Sofia |
+| PRD-FR-09 | `docs/PRD.md` | Requisito Funcional | Identificador único por aviso, hora do envio e id do webhook nos headers | TRANSCRICAO | [09:25] Diego; [09:44] Diego; [09:44] Sofia |
+| PRD-FR-10 | `docs/PRD.md` | Requisito Funcional | Novas tentativas com intervalos crescentes quando o cliente falha | TRANSCRICAO | [09:15] Diego; [09:17] Larissa |
+| PRD-FR-11 | `docs/PRD.md` | Requisito Funcional | Guardar aviso que esgotou as tentativas, com motivo e horário | TRANSCRICAO | [09:18] Diego |
+| PRD-FR-12 | `docs/PRD.md` | Requisito Funcional | Reenvio só por ADMIN, com registro de quem fez | TRANSCRICAO | [09:18] Diego; [09:36] Sofia; [09:36] Larissa |
+| PRD-FR-13 | `docs/PRD.md` | Requisito Funcional | Gerar chave nova com a antiga válida por 24h | TRANSCRICAO | [09:21] Sofia; [09:22] Sofia |
+| PRD-FR-14 | `docs/PRD.md` | Requisito Funcional | Histórico das últimas 100 entregas com resultado, conteúdo, resposta e tempo | TRANSCRICAO | [09:34] Marcos |
+| PRD-FR-15 | `docs/PRD.md` | Requisito Funcional | Recusar cadastro de endereço que não seja https | TRANSCRICAO | [09:23] Sofia |
+| PRD-FR-16 | `docs/PRD.md` | Requisito Funcional | Não enviar aviso acima de 64KB e devolver erro | TRANSCRICAO | [09:23] Sofia; [09:24] Diego; [09:24] Larissa |
+| PRD-NFR-01 | `docs/PRD.md` | Requisito Não Funcional | Aviso em menos de 10s com o cliente respondendo normalmente | TRANSCRICAO | [09:02] Marcos; [09:09] Diego |
+| PRD-NFR-02 | `docs/PRD.md` | Requisito Não Funcional | Mudança de status independe do sistema do cliente e não fica mais lenta por ele | TRANSCRICAO | [09:04] Bruno; [09:06] Diego |
+| PRD-NFR-03 | `docs/PRD.md` | Requisito Não Funcional | Tentativas por cerca de 15h antes da falha definitiva | TRANSCRICAO | [09:17] Diego; [09:17] Marcos |
+| PRD-NFR-04 | `docs/PRD.md` | Requisito Não Funcional | Espera máxima de 10s por chamada ao cliente | TRANSCRICAO | [09:42] Diego; [09:42] Sofia |
+| PRD-NFR-05 | `docs/PRD.md` | Requisito Não Funcional | Chave única por webhook: vazamento de uma não afeta as outras | TRANSCRICAO | [09:21] Sofia; [09:22] Diego |
+| PRD-NFR-06 | `docs/PRD.md` | Requisito Não Funcional | Chave de segurança fora dos logs; o logger hoje não mascara o campo | CODIGO | src/shared/logger/index.ts:4-11 |
+| PRD-NFR-07 | `docs/PRD.md` | Requisito Não Funcional | Reenvio da dead letter restrito ao papel ADMIN | TRANSCRICAO | [09:36] Sofia; [09:36] Larissa |
+| PRD-NFR-08 | `docs/PRD.md` | Requisito Não Funcional | Ordem por pedido enquanto houver um único worker | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
+| PRD-NFR-09 | `docs/PRD.md` | Requisito Não Funcional | Pelo menos 2 dias úteis para a revisão de segurança antes do deploy | TRANSCRICAO | [09:46] Sofia; [09:47] Larissa |
+| PRD-RESTR-01 | `docs/PRD.md` | Restrição | Entrega em 3 sprints, com a revisão de segurança no fim | TRANSCRICAO | [09:46] Larissa; [09:47] Larissa |
+| PRD-RESTR-02 | `docs/PRD.md` | Restrição | Atlas espera a feature até o prazo combinado; Marcos confirma a data com ela | TRANSCRICAO | [09:45] Marcos; [09:47] Marcos |
+| PRD-RESTR-03 | `docs/PRD.md` | Restrição | Equipe pequena, sem infraestrutura nova além do MySQL e de um processo de envio | TRANSCRICAO | [09:07] Diego; [09:11] Diego |
+| PRD-RESTR-04 | `docs/PRD.md` | Restrição | Reaproveitar padrões atuais: AppError, Pino, error middleware, módulos e requireRole | TRANSCRICAO | [09:30] Larissa; [09:36] Larissa |
 
 ## Cobertura
 
-- Itens identificáveis: 103. Com linha no tracker: 103 (100%).
-- Linhas com fonte TRANSCRICAO: 90 (87%).
-- Linhas com fonte CODIGO: 13.
+- Itens identificáveis: 144. Com linha no tracker: 144 (100%).
+- Linhas com fonte TRANSCRICAO: 130 (90%).
+- Linhas com fonte CODIGO: 14.
