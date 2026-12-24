@@ -20,7 +20,7 @@ O cliente também configura o que quer receber e consulta o histórico de envios
 
 - Três clientes B2B (Atlas Comercial, MaxDistribuição e Nova Cargo) pediram formalmente para ser avisados quando o status dos pedidos muda.
 - Hoje eles consultam a plataforma repetidamente. Isso deixa a integração lenta e cara para eles.
-- A Atlas avisou que pode migrar para a concorrência se a entrega passar do prazo combinado.
+- A Atlas avisou que pode migrar para a concorrência se a entrega passar do fim do trimestre.
 - Para esses clientes, "tempo real" é receber o aviso em menos de 10 segundos, sem atualizar nada manualmente.
 - Fazer agora protege uma conta em risco e tira o custo de consulta dos clientes.
 
@@ -99,7 +99,7 @@ O cliente também configura o que quer receber e consulta o histórico de envios
 ### Restrições
 
 - **PRD-RESTR-01** — A entrega deve caber em 3 sprints, com a revisão de segurança incluída no fim.
-- **PRD-RESTR-02** — A Atlas espera a feature no ar até o fim de novembro. Sem isso, ela pode migrar para a concorrência.
+- **PRD-RESTR-02** — A Atlas espera a feature no ar até o fim de novembro. Ela pode migrar para a concorrência se a entrega passar do fim do trimestre.
 - **PRD-RESTR-03** — A equipe é pequena e não vai operar infraestrutura nova além do banco que já existe e do serviço de envio dos avisos.
 - **PRD-RESTR-04** — A feature deve reaproveitar os padrões atuais do projeto (módulos, erros, logs e controle de acesso).
 - **PRD-RESTR-05** — A revisão de segurança deve ter pelo menos 2 dias úteis reservados antes de a feature ir ao ar.
@@ -147,10 +147,10 @@ A arquitetura está no RFC (`docs/RFC.md`) e nos ADRs em `docs/adrs/`. O desenho
 - [ ] (PRD-FR-06) O aviso recebido traz o identificador do evento, o tipo, a data e hora, o id e o número do pedido, o status anterior e o novo, o cliente e o valor total, e não traz os itens do pedido.
 - [ ] (PRD-FR-07) Se o pedido mudar de novo antes do envio, o aviso antigo mostra o estado de quando o status mudou.
 - [ ] (PRD-FR-08) O cliente valida a assinatura do aviso com a sua chave e confirma que o conteúdo não foi alterado.
-- [ ] (PRD-FR-09) Todo aviso traz um identificador único. Um aviso reenviado traz o mesmo identificador. O aviso também traz a hora do envio e o identificador do webhook.
+- [ ] (PRD-FR-09) Todo aviso traz um identificador único. Nas novas tentativas automáticas, o identificador é o mesmo. O aviso também traz a hora do envio e o identificador do webhook.
 - [ ] (PRD-FR-10) Com o sistema do cliente fora do ar, o aviso é tentado de novo em intervalos crescentes e chega quando ele volta.
 - [ ] (PRD-FR-11) Depois de esgotar as tentativas, o aviso fica guardado com o motivo e o horário da falha.
-- [ ] (PRD-FR-12) Um ADMIN reenvia um aviso guardado, e o reenvio fica registrado com o nome de quem o fez. Um usuário OPERATOR recebe recusa.
+- [ ] (PRD-FR-12) Um ADMIN reenvia um aviso guardado, e o reenvio fica registrado com a identificação de quem o fez. Um usuário OPERATOR recebe recusa.
 - [ ] (PRD-FR-13) Depois de gerar uma chave nova, a chave antiga continua válida por 24 horas e deixa de valer depois disso.
 - [ ] (PRD-FR-14) O histórico mostra no máximo 100 entregas, com resultado, conteúdo, resposta e tempo de cada uma.
 - [ ] (PRD-FR-15) O cadastro de um endereço http é recusado com mensagem de erro clara.

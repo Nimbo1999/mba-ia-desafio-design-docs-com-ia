@@ -59,7 +59,7 @@ A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos mód
 - **RFC-QA-07** — O cadastro de usuário é público e aceita o papel `ADMIN`. Enquanto for assim, exigir `ADMIN` no replay não protege o endpoint. Levar à revisão de segurança.
 - **RFC-QA-08** — Como evitar que a secret apareça nos logs? O logger não mascara esse campo hoje. Também falta definir como guardar a secret, que precisa ser recuperável para assinar.
 - **RFC-QA-09** — A criação do pedido grava `PENDING` fora de `changeStatus` e não gera evento. Isso é aceito?
-- **RFC-QA-10** — O token do usuário não traz o cliente. De onde vem o `customer_id` do webhook e como validá-lo?
+- **RFC-QA-10** — O `customer_id` do webhook é informado na requisição, não vem do token do usuário. Como validar que o usuário pode agir por aquele cliente? Relacionada à `RFC-QA-06`.
 - **RFC-QA-11** — Um evento pode ficar preso em "processando" se o worker cair no meio do envio. Um cliente lento também atrasa os demais e ameaça a meta de 10 segundos. Falta definir o tratamento.
 - **RFC-QA-12** — O que fazer quando o payload passa do limite: só recusar o envio ou desfazer a mudança de status?
 - **RFC-QA-13** — Algum erro HTTP do cliente dispensa o retry? O replay da dead letter mantém o identificador original do evento? Também faltam definir a retenção da dead letter e o destino do registro após o replay.

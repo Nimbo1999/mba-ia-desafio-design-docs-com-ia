@@ -63,11 +63,11 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | RFC-QA-07 | `docs/RFC.md` | Questão em Aberto | Cadastro público aceita o papel ADMIN, então exigir ADMIN no replay não protege o endpoint | CODIGO | src/modules/auth/auth.routes.ts:10; src/modules/auth/auth.schemas.ts:7 |
 | RFC-QA-08 | `docs/RFC.md` | Questão em Aberto | Secret pode vazar nos logs, que não a mascaram; definir também como guardá-la | CODIGO | src/shared/logger/index.ts:4-11 |
 | RFC-QA-09 | `docs/RFC.md` | Questão em Aberto | Criação do pedido grava PENDING fora de changeStatus e não gera evento | CODIGO | src/modules/orders/order.service.ts:50; src/modules/orders/order.service.ts:95-110 |
-| RFC-QA-10 | `docs/RFC.md` | Questão em Aberto | Token do usuário não traz o cliente: definir origem e validação do customer_id do webhook | CODIGO | src/middlewares/auth.middleware.ts:42 |
+| RFC-QA-10 | `docs/RFC.md` | Questão em Aberto | customer_id vem na requisição, não do token: definir como validar que o usuário age pelo cliente | TRANSCRICAO | [09:32] Bruno; [09:32] Larissa |
 | RFC-QA-11 | `docs/RFC.md` | Questão em Aberto | Evento preso em processando se o worker cair; cliente lento atrasa os demais e a meta de 10s | TRANSCRICAO | [09:08] Diego; [09:12] Diego; [09:42] Diego |
 | RFC-QA-12 | `docs/RFC.md` | Questão em Aberto | Payload acima do limite: só recusar o envio ou desfazer a mudança de status | TRANSCRICAO | [09:23] Sofia; [09:24] Larissa; [09:40] Bruno |
 | RFC-QA-13 | `docs/RFC.md` | Questão em Aberto | Erro HTTP que dispensa retry; replay mantém o event_id; retenção da dead letter | TRANSCRICAO | [09:15] Diego; [09:18] Diego; [09:25] Diego |
-| RFC-QA-14 | `docs/RFC.md` | Questão em Aberto | Assinatura durante a rotação de 24h, X-Timestamp fora da assinatura e armazenamento da secret | TRANSCRICAO | [09:21] Sofia; [09:44] Diego |
+| RFC-QA-14 | `docs/RFC.md` | Questão em Aberto | Assinatura durante a rotação de 24h e X-Timestamp fora da assinatura, sem proteção contra replay | TRANSCRICAO | [09:21] Sofia; [09:44] Diego |
 | RFC-TO-01 | `docs/RFC.md` | Trade-off | Consistência entre status e evento sem infra nova, ao custo de mais escrita na transação | TRANSCRICAO | [09:04] Bruno; [09:07] Diego; [09:40] Bruno |
 | RFC-TO-02 | `docs/RFC.md` | Trade-off | Envio simples e API isolada, ao custo de atraso de segundos e mais um processo | TRANSCRICAO | [09:10] Larissa; [09:11] Diego |
 | RFC-TO-03 | `docs/RFC.md` | Trade-off | Tolerância a clientes fora do ar, ao custo de atraso de horas e replay manual | TRANSCRICAO | [09:17] Diego; [09:17] Marcos; [09:18] Diego |
@@ -86,7 +86,7 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | FDD-CONTRATO-06 | `docs/FDD.md` | Contrato | POST /admin/webhooks/dead-letter/:id/replay, só ADMIN; o 409 se já está na outbox é proposta do FDD | TRANSCRICAO | [09:35] Diego; [09:36] Sofia |
 | FDD-CONTRATO-07 | `docs/FDD.md` | Contrato | Payload JSON enxuto, sem items, com limite de 64KB | TRANSCRICAO | [09:24] Diego; [09:43] Diego |
 | FDD-CONTRATO-08 | `docs/FDD.md` | Contrato | Headers X-Event-Id, X-Webhook-Id, X-Signature, X-Timestamp e Content-Type | TRANSCRICAO | [09:44] Diego; [09:44] Sofia |
-| FDD-CONTRATO-09 | `docs/FDD.md` | Contrato | Tabelas webhooks, webhook_outbox, webhook_dead_letter e webhook_deliveries | TRANSCRICAO | [09:18] Diego; [09:21] Bruno; [09:34] Marcos |
+| FDD-CONTRATO-09 | `docs/FDD.md` | Contrato | Tabelas webhooks, webhook_outbox, webhook_dead_letter e webhook_deliveries | TRANSCRICAO | [09:06] Diego; [09:08] Diego; [09:18] Diego; [09:21] Bruno; [09:34] Marcos; [09:51] Larissa |
 | FDD-INTEG-01 | `docs/FDD.md` | Decisão | changeStatus chama publishWebhookEvent(tx, ...) dentro da transação, sem injetar repository | TRANSCRICAO | [09:40] Bruno; [09:41] Bruno; [09:41] Diego |
 | FDD-INTEG-02 | `docs/FDD.md` | Decisão | Novos modelos Prisma de webhook, com relação ao Customer | CODIGO | prisma/schema.prisma:40-53 |
 | FDD-INTEG-03 | `docs/FDD.md` | Decisão | buildControllers monta Repository, Service e Controller de webhooks | CODIGO | src/app.ts:26-54 |
@@ -94,9 +94,9 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | FDD-INTEG-06 | `docs/FDD.md` | Decisão | redactPaths passa a mascarar secret e signature | CODIGO | src/shared/logger/index.ts:4-11 |
 | FDD-INTEG-07 | `docs/FDD.md` | Decisão | Novas variáveis do worker entram no envSchema Zod | CODIGO | src/config/env.ts:3-10 |
 | FDD-INTEG-08 | `docs/FDD.md` | Decisão | Novo entry point src/worker.ts nos moldes do server.ts | TRANSCRICAO | [09:11] Larissa; [09:11] Diego |
-| FDD-INTEG-09 | `docs/FDD.md` | Decisão | Novo script worker no package.json; uuid já existe | CODIGO | package.json:10-21 |
+| FDD-INTEG-09 | `docs/FDD.md` | Decisão | Novo script worker no package.json; uuid já existe | CODIGO | package.json:10-21; package.json:32 |
 | FDD-INTEG-10 | `docs/FDD.md` | Decisão | beforeEach dos testes limpa também as tabelas de webhook | CODIGO | tests/setup.ts:8-16 |
-| FDD-INTEG-11 | `docs/FDD.md` | Decisão | Erros do módulo estendem AppError com códigos WEBHOOK_* | CODIGO | src/shared/errors/app-error.ts:3-16 |
+| FDD-INTEG-11 | `docs/FDD.md` | Decisão | Erros do módulo estendem AppError com códigos WEBHOOK_* | CODIGO | src/shared/errors/app-error.ts:3-16; src/middlewares/validate.middleware.ts:25-35 |
 | FDD-REGRA-01 | `docs/FDD.md` | Restrição | Timeout de 10s por chamada HTTP; estourar conta como falha | TRANSCRICAO | [09:42] Diego |
 | FDD-REGRA-02 | `docs/FDD.md` | Restrição | 6 envios: 1 inicial e 5 retries com esperas de 1m, 5m, 30m, 2h e 12h | TRANSCRICAO | [09:17] Diego; [09:17] Larissa |
 | FDD-REGRA-03 | `docs/FDD.md` | Restrição | Esgotadas as tentativas, o evento vai à dead letter e só volta por replay | TRANSCRICAO | [09:17] Larissa; [09:18] Diego |
@@ -144,7 +144,7 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | PRD-NFR-08 | `docs/PRD.md` | Requisito Não Funcional | Ordem por pedido enquanto houver um único worker | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
 | PRD-NFR-10 | `docs/PRD.md` | Requisito Não Funcional | Aviso acima de 64KB não é enviado: recusa com erro, sem truncar | TRANSCRICAO | [09:23] Sofia; [09:24] Diego; [09:24] Larissa |
 | PRD-RESTR-01 | `docs/PRD.md` | Restrição | Entrega em 3 sprints, com a revisão de segurança no fim | TRANSCRICAO | [09:46] Larissa; [09:47] Larissa |
-| PRD-RESTR-02 | `docs/PRD.md` | Restrição | Atlas espera a feature até o fim de novembro, sob risco de migrar para a concorrência | TRANSCRICAO | [09:45] Marcos; [09:47] Marcos |
+| PRD-RESTR-02 | `docs/PRD.md` | Restrição | Atlas quer a feature até o fim de novembro e pode migrar se a entrega passar do fim do trimestre | TRANSCRICAO | [09:00] Marcos; [09:45] Marcos |
 | PRD-RESTR-03 | `docs/PRD.md` | Restrição | Equipe pequena, sem infraestrutura nova além do MySQL e de um processo de envio | TRANSCRICAO | [09:07] Diego; [09:11] Diego |
 | PRD-RESTR-04 | `docs/PRD.md` | Restrição | Reaproveitar padrões atuais: AppError, Pino, error middleware, módulos e requireRole | TRANSCRICAO | [09:30] Larissa; [09:36] Larissa |
 | PRD-RESTR-05 | `docs/PRD.md` | Restrição | Pelo menos 2 dias úteis reservados para a revisão de segurança antes do deploy | TRANSCRICAO | [09:46] Sofia; [09:47] Larissa |
@@ -152,5 +152,5 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 ## Cobertura
 
 - Itens identificáveis: 144. Com linha no tracker: 144 (100%).
-- Linhas com fonte TRANSCRICAO: 130 (90%).
-- Linhas com fonte CODIGO: 14.
+- Linhas com fonte TRANSCRICAO: 131 (91%).
+- Linhas com fonte CODIGO: 13.

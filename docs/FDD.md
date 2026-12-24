@@ -46,7 +46,7 @@ Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
 ### FDD-FLUXO-01 — Criação do evento na outbox
 
 1. `OrderService.changeStatus` valida a transição, mexe no estoque, atualiza o pedido e grava o histórico (já existente).
-2. Ainda na mesma `prisma.$transaction`, chama `publishWebhookEvent(tx, order, from, to)`.
+2. Ainda na mesma `prisma.$transaction`, chama `publishWebhookEvent(tx, order, from, to, requestId)`. O `requestId` é opcional (proposta deste FDD, ver FDD-INTEG-01).
 3. A função busca os webhooks ativos do `customerId` do pedido cuja lista de status contém `to`.
 4. Se nenhum quer o status, não grava nada e retorna.
 5. Para cada webhook, renderiza o payload (FDD-CONTRATO-07), gera um UUID (`event_id`) e insere uma linha em `webhook_outbox` com `status = PENDING` e `next_attempt_at = agora`.
@@ -78,7 +78,7 @@ Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
 3. Em uma transação, o serviço recoloca o evento na outbox com `status = PENDING`, `attempts = 0` e `next_attempt_at = agora`, e registra `replayed_by` e `replayed_at` na dead letter.
 4. O serviço registra no log `info` quem fez o replay (`userId`, `deadLetterId`, `eventId`).
 5. O evento volta a ser processado pelo FDD-FLUXO-02.
-6. **Pendente (RFC-QA-13):** manter ou não o `event_id` original, repetir o replay e o destino da linha após o replay. Esta versão propõe manter o `event_id` (o cliente reconhece a repetição) e confirmar com o time de Plataforma.
+6. **Pendente (RFC-QA-13):** manter ou não o `event_id` original, repetir o replay e o destino da linha após o replay. Esta versão propõe manter o `event_id` (o cliente reconhece a repetição) e confirmar com o time de Plataforma. Para a repetição, propõe o 409 do FDD-CONTRATO-06, também a confirmar.
 
 ### FDD-FLUXO-05 — Evento preso em `PROCESSING`
 
@@ -95,6 +95,7 @@ Cria um webhook. A secret é gerada pela plataforma e devolvida **só** nesta re
 
 - **Headers:** `Authorization` (qualquer papel), `Content-Type: application/json`.
 - Origem do `customerId`: body, não o JWT. A validação do vínculo com o usuário está em aberto (RFC-QA-06, RFC-QA-10).
+- `url` sem https responde `WEBHOOK_INVALID_URL`, também no PATCH (proposta deste FDD, ver FDD-INTEG-11).
 
 Request:
 
@@ -137,6 +138,9 @@ Edita `url`, `statuses` e `active`. Repetir a mesma chamada dá o mesmo resultad
 Request: `{ "statuses": ["DELIVERED"], "active": false }`
 
 Resposta `200`: o webhook atualizado, no formato do FDD-CONTRATO-02 (sem `secret`).
+
+    { "id": "w1...", "customerId": "c0a8...", "url": "https://cliente.com/hooks",
+      "statuses": ["DELIVERED"], "active": false }
 
 | Status | Quando |
 | --- | --- |
@@ -183,7 +187,7 @@ Resposta `200`: `{ "id": "w1...", "secret": "whsec_...", "previousSecretExpiresA
 
 ### FDD-CONTRATO-06 — `POST /api/v1/admin/webhooks/dead-letter/{id}/replay`
 
-Recoloca o evento da dead letter na outbox (FDD-FLUXO-04). Exige papel `ADMIN`. Body vazio. Não é idempotente. **Proposta deste FDD** (não discutida na reunião): se o evento já voltou para a outbox e ainda não terminou, a repetição responde 409 e nada muda.
+Recoloca o evento da dead letter na outbox (FDD-FLUXO-04). Exige papel `ADMIN`. Body vazio. Não é idempotente. **Proposta deste FDD** (não discutida na reunião): se já houver linha na outbox com aquele `event_id`, em qualquer status, inclusive `DELIVERED`, responde 409 e nada muda. Se o evento esgotar as tentativas de novo, sai da outbox e pode ter novo replay. A repetição do replay segue pendente (RFC-QA-13).
 
 - **Headers:** `Authorization` (papel `ADMIN`).
 
@@ -248,7 +252,7 @@ Renderizado na inserção (ADR-007). Sem `items`: o cliente consulta `GET /api/v
 | attempts | INT | Começa em 0 |
 | next_attempt_at | DATETIME | Índice junto com `status` |
 | last_error | TEXT | Nulo |
-| request_id | VARCHAR(64) | Nulo. `X-Request-Id` da mudança de status |
+| request_id | VARCHAR(64) | Nulo. `requestId` da mudança de status, cortado em 64 caracteres (proposta deste FDD) |
 | created_at | DATETIME | Índice |
 
 **`webhook_dead_letter`**: `id` (PK), `event_id`, `webhook_id`, `order_id`, `payload` (JSON), `reason` (VARCHAR), `failed_at`, `replayed_by` (nulo), `replayed_at` (nulo).
@@ -288,7 +292,7 @@ Erros de API usam `AppError` e as classes de `http-errors.ts`. `FORBIDDEN`, `UNA
 
 | ID | Arquivo | O que muda |
 | --- | --- | --- |
-| **FDD-INTEG-01** | `src/modules/orders/order.service.ts` | `changeStatus` chama `publishWebhookEvent(tx, order, from, to)` dentro da `$transaction`, depois de `tx.orderStatusHistory.create`. Usa o `tx` já existente; não injeta repository. `create` não muda |
+| **FDD-INTEG-01** | `src/modules/orders/order.service.ts` | `changeStatus` chama `publishWebhookEvent(tx, order, from, to, requestId)` dentro da `$transaction`, depois de `tx.orderStatusHistory.create`. Usa o `tx` já existente; não injeta repository. `create` não muda. **Proposta deste FDD:** `src/modules/orders/order.controller.ts` passa `req.id` a `changeStatus` no parâmetro opcional `requestId`, que o repassa a `publishWebhookEvent`. O `X-Request-Id` pode vir do cliente com qualquer tamanho, então o valor é cortado em 64 caracteres, para o insert não falhar e desfazer a mudança de status |
 | **FDD-INTEG-02** | `prisma/schema.prisma` | Novos modelos `Webhook`, `WebhookOutbox`, `WebhookDeadLetter`, `WebhookDelivery` e enum de status da outbox, com relação a `Customer`. Nova migração em `prisma/migrations/` |
 | **FDD-INTEG-03** | `src/app.ts` | `buildControllers()` cria `WebhookRepository` → `WebhookService` → `WebhookController` |
 | **FDD-INTEG-04** | `src/routes/index.ts` | `Controllers` ganha `webhooks`. `buildApiRouter` registra `/webhooks` e `/admin/webhooks`. As rotas reusam `authenticate` e, no replay, `requireRole('ADMIN')` de `src/middlewares/auth.middleware.ts`, sem mudar esse arquivo (ID FDD-INTEG-05 removido) |
@@ -297,7 +301,7 @@ Erros de API usam `AppError` e as classes de `http-errors.ts`. `FORBIDDEN`, `UNA
 | **FDD-INTEG-08** | `src/server.ts` | Modelo do bootstrap e do shutdown para o novo `src/worker.ts`, que usa `createPrismaClient()` de `src/config/database.ts` |
 | **FDD-INTEG-09** | `package.json` | Novo script `worker` e `build` já cobre `src/worker.ts`. `uuid` 11.0.3 já existe para o `event_id` |
 | **FDD-INTEG-10** | `tests/setup.ts` | `beforeEach` apaga também as 4 tabelas novas, antes de `customer` e `order` (FKs) |
-| **FDD-INTEG-11** | `src/shared/errors/app-error.ts` | `WebhookNotFoundError` e demais erros do módulo estendem `AppError` (em `src/modules/webhooks/`). Cliente inexistente reusa `NotFoundError` de `http-errors.ts` |
+| **FDD-INTEG-11** | `src/shared/errors/app-error.ts` | `WebhookNotFoundError` e demais erros do módulo estendem `AppError` (em `src/modules/webhooks/`). Cliente inexistente reusa `NotFoundError` de `http-errors.ts`. **Proposta deste FDD:** `validate` (`src/middlewares/validate.middleware.ts`) troca todo `ZodError` por `VALIDATION_ERROR`, mas repassa outros erros ao error middleware. Por isso, a checagem de https continua no schema Zod do módulo, em um refinamento que lança `WebhookInvalidUrlError` (estende `AppError`, 400, `WEBHOOK_INVALID_URL`). Vale no POST e no PATCH. O middleware não muda |
 
 Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `.controller.ts`, `.service.ts`, `.repository.ts`, `.schemas.ts`, `webhook.processor.ts`, `publish-webhook-event.ts`).
 
@@ -317,7 +321,7 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 - Nunca logar `secret` nem `X-Signature`.
 
 **Tracing**
-- O `X-Request-Id` da mudança de status vai para `webhook_outbox.request_id` e aparece nos logs do worker.
+- O `X-Request-Id` da mudança de status (`req.id`) vai para `webhook_outbox.request_id`, cortado em 64 caracteres, e aparece nos logs do worker (proposta deste FDD, FDD-INTEG-01).
 
 ## Dependências e compatibilidade
 
@@ -342,7 +346,7 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 - [ ] O replay com papel `OPERATOR` responde 403; com `ADMIN` responde 202 e o evento volta `PENDING` com `attempts = 0` (FDD-CONTRATO-06).
 - [ ] O log não contém a secret nem `X-Signature` (FDD-INTEG-06).
 - [ ] Payload acima de 64 KB não grava evento e a mudança de status sofre rollback (FDD-FLUXO-01, FDD-REGRA-07; pendente RFC-QA-12).
-- [ ] `POST /api/v1/webhooks/{id}/rotate-secret` devolve secret nova e a anterior assina até 24 h depois (FDD-CONTRATO-05, FDD-REGRA-08).
+- [ ] `POST /api/v1/webhooks/{id}/rotate-secret` devolve secret nova e a anterior continua válida por 24 h (FDD-CONTRATO-05, FDD-REGRA-08). A forma de assinar nesse período está pendente (RFC-QA-14).
 - [ ] `PATCH` com campo desconhecido responde 400; `DELETE` responde 204 e uma segunda chamada responde 404 (FDD-CONTRATO-03, FDD-CONTRATO-04).
 - [ ] Evento de webhook removido ou inativo vai à dead letter com `WEBHOOK_INACTIVE`, sem chamada HTTP (FDD-FLUXO-02).
 - [ ] O replay grava no log `info` `userId`, `deadLetterId` e `eventId` (FDD-FLUXO-04).
