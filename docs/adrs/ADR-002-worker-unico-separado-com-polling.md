@@ -40,7 +40,7 @@ O motivo principal é atender a meta de tempo do jeito mais simples, sem que rei
 - Há um segundo processo para subir e monitorar.
 - Não escala horizontalmente. Uma segunda instância do worker quebra a garantia de ordem.
 - Não há ordem global entre pedidos diferentes.
-- O retry com backoff pode quebrar a ordem por pedido: um evento reagendado pode ser ultrapassado por um posterior do mesmo pedido. Limitação aceita: o cliente se orienta pelo status e pelo timestamp do payload.
+- O retry com backoff pode quebrar a ordem por pedido: um evento reagendado pode ser ultrapassado por um posterior do mesmo pedido. Limitação identificada na análise, ainda a confirmar; a proposta é o cliente se orientar pelo status e pelo timestamp do payload.
 - Em aberto: com processamento em série, um cliente lento (timeout de 10 segundos) atrasa os demais e pode estourar a meta de entrega abaixo de 10 segundos.
 - Em aberto: se o worker cair no meio de um envio, o evento pode ficar preso no estado "processando" e não ser mais lido, o que ameaça a garantia at-least-once.
 

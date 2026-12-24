@@ -35,9 +35,9 @@ Vira linha:
 
 | Documento | O que vira linha |
 | --- | --- |
-| PRD | cada requisito funcional, requisito não funcional, restrição, item fora de escopo e métrica de sucesso |
-| RFC | cada decisão, alternativa descartada, trade-off e questão em aberto |
-| FDD | cada contrato (endpoint, payload, header, tabela), fluxo, ponto de integração com o código e regra (timeout, retry etc.) |
+| PRD | cada requisito funcional, requisito não funcional, restrição, item fora de escopo, métrica de sucesso e risco |
+| RFC | cada decisão, alternativa descartada, trade-off, questão em aberto e risco |
+| FDD | cada contrato (endpoint, payload, header, tabela), fluxo, ponto de integração com o código, regra (timeout, retry etc.), código de erro, métrica de observabilidade e risco |
 | ADR | a decisão, cada alternativa considerada e cada trade-off principal |
 
 Não vira linha: texto de contexto, introdução ou explicação geral.
@@ -108,14 +108,19 @@ Mostre de forma curta:
 | `PRD-RESTR-NN` | Restrição |
 | `PRD-FORA-NN` | Fora de escopo |
 | `PRD-MET-NN` | Métrica de sucesso |
+| `PRD-RISCO-NN` | Risco do PRD |
 | `RFC-DEC-NN` | Decisão |
 | `RFC-ALT-NN` | Alternativa descartada |
 | `RFC-TO-NN` | Trade-off |
 | `RFC-QA-NN` | Questão em aberto |
+| `RFC-RISCO-NN` | Risco do RFC |
 | `FDD-CONTRATO-NN` | Contrato (endpoint, payload, header, tabela) |
 | `FDD-FLUXO-NN` | Fluxo |
 | `FDD-INTEG-NN` | Integração com o código existente |
 | `FDD-REGRA-NN` | Regra (timeout, retry etc.) |
+| `FDD-ERRO-NN` | Código da matriz de erros |
+| `FDD-OBS-NN` | Métrica de observabilidade |
+| `FDD-RISCO-NN` | Risco do FDD |
 | `ADR-NNN` | A decisão do ADR |
 | `ADR-NNN-ALT-NN` | Alternativa considerada no ADR |
 | `ADR-NNN-TO-NN` | Trade-off do ADR |

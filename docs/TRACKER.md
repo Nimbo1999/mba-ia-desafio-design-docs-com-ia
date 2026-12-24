@@ -17,7 +17,7 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | ADR-002-TO-01 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Trade-off | Polling simples em troca de até 2s de atraso e consultas periódicas ao banco | TRANSCRICAO | [09:09] Diego; [09:10] Larissa |
 | ADR-002-TO-02 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Trade-off | Isolamento da API em troca de mais um processo para operar | TRANSCRICAO | [09:11] Diego; [09:11] Larissa |
 | ADR-002-TO-03 | `docs/adrs/ADR-002-worker-unico-separado-com-polling.md` | Trade-off | Ordem por pedido sem coordenação em troca de não escalar nem ter ordem global | TRANSCRICAO | [09:12] Diego; [09:13] Larissa |
-| ADR-003 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Decisão | 1 envio + 5 retries (1m, 5m, 30m, 2h, 12h), timeout de 10s e DLQ ao esgotar | TRANSCRICAO | [09:17] Diego; [09:17] Larissa; [09:42] Diego |
+| ADR-003 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Decisão | 1 envio + 5 retries (1m, 5m, 30m, 2h, 12h), timeout de 10s e DLQ ao esgotar | TRANSCRICAO | [09:17] Diego; [09:17] Larissa; [09:16] Diego; [09:42] Diego |
 | ADR-003-ALT-01 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Alternativa | Apenas 3 retries; descartada por desistir cedo demais | TRANSCRICAO | [09:16] Bruno; [09:16] Diego |
 | ADR-003-ALT-02 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Alternativa | Retry indefinido; descartada por deixar evento pendente para sempre | TRANSCRICAO | [09:15] Diego |
 | ADR-003-TO-01 | `docs/adrs/ADR-003-retry-com-backoff-exponencial.md` | Trade-off | Tolera indisponibilidade longa, mas a entrega pode atrasar cerca de 15h | TRANSCRICAO | [09:17] Diego; [09:17] Marcos |
@@ -39,6 +39,9 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | ADR-007 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Decisão | Renderizar o payload na inserção na outbox e guardá-lo como snapshot | TRANSCRICAO | [09:52] Larissa; [09:52] Diego; [09:52] Bruno |
 | ADR-007-ALT-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Alternativa | Guardar só o order_id e renderizar o payload na hora do envio | TRANSCRICAO | [09:51] Bruno; [09:52] Larissa |
 | ADR-007-TO-01 | `docs/adrs/ADR-007-payload-renderizado-na-insercao.md` | Trade-off | Evento fiel ao momento da mudança, com dados que podem estar desatualizados no envio | TRANSCRICAO | [09:43] Diego; [09:52] Larissa |
+| ADR-008 | `docs/adrs/ADR-008-reuso-dos-padroes-do-projeto.md` | Decisão | Reusar os padrões do projeto: módulos, AppError, prefixo WEBHOOK_, Pino, error middleware e requireRole | TRANSCRICAO | [09:27] Bruno; [09:28] Bruno; [09:29] Larissa; [09:29] Bruno; [09:30] Larissa; [09:36] Larissa |
+| ADR-008-TO-01 | `docs/adrs/ADR-008-reuso-dos-padroes-do-projeto.md` | Trade-off | Módulo igual aos outros, ao custo de o worker tratar os próprios erros fora do error middleware | TRANSCRICAO | [09:29] Bruno; [09:30] Larissa |
+| ADR-008-TO-02 | `docs/adrs/ADR-008-reuso-dos-padroes-do-projeto.md` | Trade-off | Validação e erro iguais aos da API, ao custo de contornar o validate para códigos próprios | CODIGO | src/middlewares/validate.middleware.ts:25-35 |
 | RFC-DEC-01 | `docs/RFC.md` | Decisão | Outbox no MySQL gravada na mesma transação da mudança de status; só grava se algum webhook quer o status | TRANSCRICAO | [09:06] Diego; [09:34] Bruno; [09:40] Bruno; [09:41] Diego |
 | RFC-DEC-02 | `docs/RFC.md` | Decisão | Worker único em processo separado da API, com polling na outbox; ordem só por pedido, que o retry pode quebrar | TRANSCRICAO | [09:09] Diego; [09:11] Diego; [09:12] Diego; [09:13] Larissa |
 | RFC-DEC-03 | `docs/RFC.md` | Decisão | Retry com backoff exponencial, limite de tentativas e timeout por chamada | TRANSCRICAO | [09:15] Diego; [09:17] Larissa; [09:42] Diego |
@@ -47,6 +50,7 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | RFC-DEC-06 | `docs/RFC.md` | Decisão | Entrega at-least-once com UUID por evento em header para dedup no cliente | TRANSCRICAO | [09:25] Diego; [09:26] Larissa |
 | RFC-DEC-07 | `docs/RFC.md` | Decisão | Payload renderizado na gravação da outbox, como snapshot do pedido | TRANSCRICAO | [09:52] Larissa; [09:52] Diego; [09:52] Bruno |
 | RFC-DEC-08 | `docs/RFC.md` | Decisão | CRUD de webhooks e histórico de entregas pela API, filtro de status, só https, limite de payload, qualquer role autenticada | TRANSCRICAO | [09:31] Marcos; [09:33] Bruno; [09:34] Marcos; [09:23] Sofia; [09:24] Larissa; [09:37] Sofia |
+| RFC-DEC-09 | `docs/RFC.md` | Decisão | Módulo src/modules/webhooks no padrão atual, reusando AppError, Pino, error middleware e requireRole | TRANSCRICAO | [09:27] Bruno; [09:29] Larissa; [09:30] Larissa; [09:36] Larissa |
 | RFC-ALT-01 | `docs/RFC.md` | Alternativa | Chamada HTTP síncrona no service de pedidos, descartada | TRANSCRICAO | [09:04] Bruno; [09:06] Diego |
 | RFC-ALT-02 | `docs/RFC.md` | Alternativa | Redis Streams ou fila externa, descartada por exigir mais infraestrutura | TRANSCRICAO | [09:07] Larissa; [09:07] Diego |
 | RFC-ALT-03 | `docs/RFC.md` | Alternativa | Trigger no banco para acordar o worker, descartada: só executa SQL | TRANSCRICAO | [09:09] Bruno; [09:09] Diego |
@@ -72,10 +76,17 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | RFC-TO-02 | `docs/RFC.md` | Trade-off | Envio simples e API isolada, ao custo de atraso de segundos e mais um processo | TRANSCRICAO | [09:10] Larissa; [09:11] Diego |
 | RFC-TO-03 | `docs/RFC.md` | Trade-off | Tolerância a clientes fora do ar, ao custo de atraso de horas e replay manual | TRANSCRICAO | [09:17] Diego; [09:17] Marcos; [09:18] Diego |
 | RFC-TO-04 | `docs/RFC.md` | Trade-off | Entrega sem coordenação com o cliente, ao custo de eventos duplicados | TRANSCRICAO | [09:24] Diego; [09:25] Sofia; [09:25] Diego |
-| RFC-TO-05 | `docs/RFC.md` | Trade-off | Ordem por pedido sem coordenação, ao custo de sem ordem global, sem escala e com retry podendo furar a ordem | TRANSCRICAO | [09:12] Diego; [09:13] Larissa; [09:15] Diego |
+| RFC-TO-05 | `docs/RFC.md` | Trade-off | Ordem por pedido sem coordenação, sem ordem global nem escala, com retry podendo furar a ordem (a confirmar) | TRANSCRICAO | [09:12] Diego; [09:13] Larissa; [09:15] Diego |
+| RFC-RISCO-01 | `docs/RFC.md` | Risco | Worker único é ponto único de falha no envio | TRANSCRICAO | [09:11] Diego; [09:12] Diego |
+| RFC-RISCO-02 | `docs/RFC.md` | Risco | Outbox cresce, pois o arquivamento está fora do escopo | TRANSCRICAO | [09:07] Bruno; [09:08] Diego |
+| RFC-RISCO-03 | `docs/RFC.md` | Risco | Falha na assinatura ou na geração de secret expõe dados de pedidos | TRANSCRICAO | [09:46] Sofia |
+| RFC-RISCO-04 | `docs/RFC.md` | Risco | Acesso à configuração e ao replay desprotegido: registro aceita ADMIN e não há vínculo usuário e cliente | CODIGO | src/modules/auth/auth.routes.ts:10; src/modules/auth/auth.schemas.ts:7; prisma/schema.prisma:25-36 |
+| RFC-RISCO-05 | `docs/RFC.md` | Risco | Secret pode vazar pelos logs, que não a mascaram | CODIGO | src/shared/logger/index.ts:4-11 |
+| RFC-RISCO-06 | `docs/RFC.md` | Risco | Eventos presos ou atrasados por um cliente lento | TRANSCRICAO | [09:08] Diego; [09:12] Diego; [09:42] Diego |
+| RFC-RISCO-07 | `docs/RFC.md` | Risco | Cliente pode não deduplicar eventos | TRANSCRICAO | [09:25] Sofia; [09:26] Marcos |
 | FDD-FLUXO-01 | `docs/FDD.md` | Requisito Funcional | Criação do evento na outbox dentro da transação de changeStatus, só se o webhook quer o status | TRANSCRICAO | [09:34] Bruno; [09:40] Bruno; [09:41] Bruno |
 | FDD-FLUXO-02 | `docs/FDD.md` | Requisito Funcional | Worker com polling de 2s, em série, envio com timeout de 10s e marcação do resultado | TRANSCRICAO | [09:10] Larissa; [09:12] Diego; [09:42] Diego |
-| FDD-FLUXO-03 | `docs/FDD.md` | Requisito Funcional | Retry com backoff após falha; evento reagendado pode ser ultrapassado por um mais novo | TRANSCRICAO | [09:15] Diego; [09:17] Diego |
+| FDD-FLUXO-03 | `docs/FDD.md` | Requisito Funcional | Retry com backoff após falha; evento reagendado pode ser ultrapassado por um mais novo (a confirmar) | TRANSCRICAO | [09:15] Diego; [09:17] Diego |
 | FDD-FLUXO-04 | `docs/FDD.md` | Requisito Funcional | Dead letter ao esgotar tentativas e replay manual por ADMIN com log de quem executou | TRANSCRICAO | [09:18] Diego; [09:36] Sofia |
 | FDD-FLUXO-05 | `docs/FDD.md` | Questão em Aberto | Evento preso em PROCESSING se o worker cair; tempo limite e tratamento pendentes | TRANSCRICAO | [09:08] Diego; [09:12] Diego; [09:42] Diego |
 | FDD-CONTRATO-01 | `docs/FDD.md` | Contrato | POST /webhooks: url https, lista de status, secret gerada e devolvida, customerId no body | TRANSCRICAO | [09:23] Sofia; [09:31] Marcos; [09:32] Larissa |
@@ -107,6 +118,26 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | FDD-REGRA-08 | `docs/FDD.md` | Restrição | Secret anterior vale 24h após a rotação | TRANSCRICAO | [09:21] Sofia; [09:22] Sofia |
 | FDD-REGRA-09 | `docs/FDD.md` | Fora de Escopo | Sem rate limit de saída nesta fase | TRANSCRICAO | [09:38] Diego; [09:39] Larissa |
 | FDD-REGRA-10 | `docs/FDD.md` | Questão em Aberto | Tamanho do lote buscado pelo worker a cada 2s não definido | TRANSCRICAO | [09:08] Diego |
+| FDD-ERRO-01 | `docs/FDD.md` | Contrato | WEBHOOK_NOT_FOUND (404): webhook não existe | TRANSCRICAO | [09:28] Bruno; [09:29] Larissa |
+| FDD-ERRO-02 | `docs/FDD.md` | Contrato | WEBHOOK_DEAD_LETTER_NOT_FOUND (404): item de replay não existe; nome proposto pelo FDD | TRANSCRICAO | [09:29] Larissa; [09:35] Diego |
+| FDD-ERRO-03 | `docs/FDD.md` | Contrato | WEBHOOK_INVALID_URL (400): URL sem https | TRANSCRICAO | [09:23] Sofia; [09:28] Bruno |
+| FDD-ERRO-04 | `docs/FDD.md` | Contrato | WEBHOOK_PAYLOAD_TOO_LARGE: payload acima de 64KB; nome e rollback propostos pelo FDD | TRANSCRICAO | [09:23] Sofia; [09:24] Larissa; [09:29] Larissa |
+| FDD-ERRO-05 | `docs/FDD.md` | Contrato | WEBHOOK_REPLAY_CONFLICT (409): proposta do FDD, sobre o ConflictError existente | CODIGO | src/shared/errors/http-errors.ts:33-37 |
+| FDD-ERRO-06 | `docs/FDD.md` | Contrato | WEBHOOK_TIMEOUT: cliente sem resposta em 10s; nome proposto pelo FDD | TRANSCRICAO | [09:29] Larissa; [09:42] Diego |
+| FDD-ERRO-07 | `docs/FDD.md` | Contrato | WEBHOOK_DELIVERY_FAILED: resposta não 2xx ou falha de rede; nome proposto pelo FDD | TRANSCRICAO | [09:15] Diego; [09:29] Larissa |
+| FDD-ERRO-08 | `docs/FDD.md` | Contrato | WEBHOOK_RETRIES_EXHAUSTED: tentativas esgotadas; nome proposto pelo FDD | TRANSCRICAO | [09:15] Diego; [09:17] Larissa; [09:29] Larissa |
+| FDD-ERRO-09 | `docs/FDD.md` | Contrato | WEBHOOK_INACTIVE: webhook removido ou inativo vai à dead letter; nome e ação propostos pelo FDD | TRANSCRICAO | [09:21] Bruno; [09:29] Larissa |
+| FDD-OBS-01 | `docs/FDD.md` | Métrica | webhook_outbox_pending: eventos pendentes; nome proposto pelo FDD | TRANSCRICAO | [09:07] Bruno; [09:08] Diego |
+| FDD-OBS-02 | `docs/FDD.md` | Métrica | webhook_deliveries_total: entregas por resultado; nome proposto pelo FDD | TRANSCRICAO | [09:34] Marcos |
+| FDD-OBS-03 | `docs/FDD.md` | Métrica | webhook_delivery_duration_ms: tempo de entrega; nome proposto pelo FDD | TRANSCRICAO | [09:34] Marcos |
+| FDD-OBS-04 | `docs/FDD.md` | Métrica | webhook_dead_letter_total: eventos na dead letter; nome proposto pelo FDD | TRANSCRICAO | [09:18] Diego |
+| FDD-RISCO-01 | `docs/FDD.md` | Risco | Worker único cai e nada é enviado até o reinício | TRANSCRICAO | [09:11] Diego; [09:12] Diego |
+| FDD-RISCO-02 | `docs/FDD.md` | Risco | Evento preso em PROCESSING quebra o at-least-once | TRANSCRICAO | [09:08] Diego; [09:12] Diego |
+| FDD-RISCO-03 | `docs/FDD.md` | Risco | Cliente lento atrasa os demais e estoura a meta de 10s | TRANSCRICAO | [09:12] Diego; [09:42] Diego |
+| FDD-RISCO-04 | `docs/FDD.md` | Risco | Registro público aceita ADMIN e não há vínculo usuário e cliente | CODIGO | src/modules/auth/auth.routes.ts:10; src/modules/auth/auth.schemas.ts:7; prisma/schema.prisma:25-36 |
+| FDD-RISCO-05 | `docs/FDD.md` | Risco | Secret vaza em log e terceiro assina eventos falsos | CODIGO | src/shared/logger/index.ts:4-11 |
+| FDD-RISCO-06 | `docs/FDD.md` | Risco | Outbox cresce sem parar e as consultas ficam lentas | TRANSCRICAO | [09:07] Bruno; [09:08] Diego |
+| FDD-RISCO-07 | `docs/FDD.md` | Risco | Cliente não deduplica e processa o evento duas vezes | TRANSCRICAO | [09:25] Sofia; [09:26] Marcos |
 | PRD-MET-01 | `docs/PRD.md` | Métrica | Aviso em menos de 10s após a mudança de status, com o cliente respondendo normalmente | TRANSCRICAO | [09:02] Marcos; [09:09] Diego |
 | PRD-MET-02 | `docs/PRD.md` | Métrica | Zero mudanças de status sem aviso registrado quando o webhook quer o status | TRANSCRICAO | [09:40] Bruno; [09:41] Diego |
 | PRD-MET-03 | `docs/PRD.md` | Métrica | Os 3 clientes que pediram a feature (Atlas, MaxDistribuição, Nova Cargo) com webhook ativo, Atlas até o fim de novembro | TRANSCRICAO | [09:00] Marcos; [09:45] Marcos |
@@ -148,9 +179,18 @@ Liga cada item dos documentos de design à sua origem na reunião (`TRANSCRICAO.
 | PRD-RESTR-03 | `docs/PRD.md` | Restrição | Equipe pequena, sem infraestrutura nova além do MySQL e de um processo de envio | TRANSCRICAO | [09:07] Diego; [09:11] Diego |
 | PRD-RESTR-04 | `docs/PRD.md` | Restrição | Reaproveitar padrões atuais: AppError, Pino, error middleware, módulos e requireRole | TRANSCRICAO | [09:30] Larissa; [09:36] Larissa |
 | PRD-RESTR-05 | `docs/PRD.md` | Restrição | Pelo menos 2 dias úteis reservados para a revisão de segurança antes do deploy | TRANSCRICAO | [09:46] Sofia; [09:47] Larissa |
+| PRD-RISCO-01 | `docs/PRD.md` | Risco | Cadastro público aceita ADMIN e o reenvio não fica protegido | CODIGO | src/modules/auth/auth.routes.ts:10; src/modules/auth/auth.schemas.ts:7 |
+| PRD-RISCO-02 | `docs/PRD.md` | Risco | Sem vínculo entre usuário e cliente: acesso a webhooks e chaves de outro cliente | CODIGO | prisma/schema.prisma:25-36 |
+| PRD-RISCO-03 | `docs/PRD.md` | Risco | Chave de segurança aparece nos logs | CODIGO | src/shared/logger/index.ts:4-11 |
+| PRD-RISCO-04 | `docs/PRD.md` | Risco | Serviço de envio único cai e nenhum aviso sai | TRANSCRICAO | [09:11] Diego; [09:12] Diego |
+| PRD-RISCO-05 | `docs/PRD.md` | Risco | Cliente lento atrasa os avisos dos outros | TRANSCRICAO | [09:12] Diego; [09:42] Diego |
+| PRD-RISCO-06 | `docs/PRD.md` | Risco | Cliente não descarta avisos repetidos | TRANSCRICAO | [09:25] Sofia; [09:26] Marcos |
+| PRD-RISCO-07 | `docs/PRD.md` | Risco | Pedidos novos não geram aviso e o cliente pode estranhar | CODIGO | src/modules/orders/order.service.ts:95-110 |
+| PRD-RISCO-08 | `docs/PRD.md` | Risco | Volume de avisos guardados cresce sem parar | TRANSCRICAO | [09:07] Bruno; [09:08] Diego |
+| PRD-RISCO-09 | `docs/PRD.md` | Risco | Revisão de segurança, no fim do cronograma, atrasa a entrega | TRANSCRICAO | [09:46] Sofia; [09:47] Larissa |
 
 ## Cobertura
 
-- Itens identificáveis: 144. Com linha no tracker: 144 (100%).
-- Linhas com fonte TRANSCRICAO: 131 (91%).
-- Linhas com fonte CODIGO: 13.
+- Itens identificáveis: 185. Com linha no tracker: 184 (99,5%).
+- Linhas com fonte TRANSCRICAO: 161 (88%).
+- Linhas com fonte CODIGO: 23.

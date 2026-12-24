@@ -15,7 +15,7 @@ Um envio sem resposta também não pode prender o processamento por tempo indete
 
 **ADR-003** — Vamos reenviar o webhook que falhar com backoff exponencial e um número limitado de tentativas.
 
-- São até 6 envios por evento: 1 envio inicial e 5 retries.
+- São até 6 envios por evento: 1 envio inicial e 5 retries. O limite de 5 conta só os retries, sem o envio inicial.
 - As esperas antes de cada retry são de 1 min, 5 min, 30 min, 2 h e 12 h.
 - Cada chamada HTTP tem timeout de 10 segundos. Estourar o timeout conta como falha.
 - Se o último retry falhar, o evento vai para a dead letter queue ([ADR-004](ADR-004-dead-letter-em-tabela-separada.md)).
@@ -39,7 +39,7 @@ O motivo principal é cobrir indisponibilidades de algumas horas sem deixar o ev
 ### Negativas
 
 - A entrega pode atrasar cerca de 15 horas, bem além da meta de 10 segundos. Passado esse prazo, só há reprocessamento manual.
-- O retry pode quebrar a ordem por pedido: um evento mais novo pode chegar antes de um antigo que aguarda reenvio. É uma limitação aceita; o cliente usa o status e o timestamp do payload para se orientar (ver [ADR-002](ADR-002-worker-unico-separado-com-polling.md)).
+- O retry pode quebrar a ordem por pedido: um evento mais novo pode chegar antes de um antigo que aguarda reenvio. Limitação identificada na análise, ainda a confirmar; a proposta é o cliente se orientar pelo status e pelo timestamp do payload (ver [ADR-002](ADR-002-worker-unico-separado-com-polling.md)).
 - Um cliente que responde depois de 10 segundos pode ter processado o evento e recebê-lo de novo (ver [ADR-006](ADR-006-entrega-at-least-once-com-event-id.md)).
 - Com um único worker, chamadas lentas podem atrasar os eventos de outros clientes.
 - Em aberto: não está definido se algum tipo de resposta HTTP de erro deve dispensar o retry.

@@ -27,16 +27,16 @@ O prazo estimado é de três sprints, com a revisão de segurança incluída no 
 ## Proposta técnica
 
 Ao mudar o status de um pedido, a mesma transação registra um evento em uma outbox no MySQL. Um worker separado lê a outbox e envia o webhook assinado ao cliente.
-A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos módulos atuais. Reaproveita `AppError`, os códigos de erro (com prefixo `WEBHOOK_`), o Pino, o error middleware e o `requireRole`.
 
 - **RFC-DEC-01** — Gravar o evento em uma tabela outbox no MySQL atual, na mesma transação da mudança de status. Se a gravação falhar, a mudança é desfeita. Só se grava o evento quando algum webhook do cliente quer aquele status. ([ADR-001](adrs/ADR-001-outbox-no-mysql.md))
-- **RFC-DEC-02** — Enviar os eventos por um worker único, em processo separado da API, que consulta a outbox em intervalos curtos. A ordem é garantida só por pedido, enquanto houver um único worker, e o retry pode quebrá-la (veja `RFC-TO-05`). ([ADR-002](adrs/ADR-002-worker-unico-separado-com-polling.md))
+- **RFC-DEC-02** — Enviar os eventos por um worker único, em processo separado da API, que consulta a outbox em intervalos curtos. A ordem é garantida só por pedido, enquanto houver um único worker, e o retry pode quebrá-la, ponto ainda a confirmar (veja `RFC-TO-05`). ([ADR-002](adrs/ADR-002-worker-unico-separado-com-polling.md))
 - **RFC-DEC-03** — Repetir o envio com backoff exponencial quando falhar, com limite de tentativas e tempo máximo por chamada. Ao esgotar as tentativas, o evento sai da fila. ([ADR-003](adrs/ADR-003-retry-com-backoff-exponencial.md))
 - **RFC-DEC-04** — Guardar os eventos esgotados em uma tabela separada (dead letter). Um endpoint exclusivo para `ADMIN` recoloca o evento na fila e registra quem fez o replay. ([ADR-004](adrs/ADR-004-dead-letter-em-tabela-separada.md))
 - **RFC-DEC-05** — Assinar o corpo do envio com HMAC-SHA256, com uma secret própria por endpoint, gerada pela plataforma. A secret pode ser rotacionada, e a antiga continua válida por um período de transição. ([ADR-005](adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md))
 - **RFC-DEC-06** — Garantir entrega at-least-once. Cada evento tem um UUID único, enviado em um header, para o cliente deduplicar. ([ADR-006](adrs/ADR-006-entrega-at-least-once-com-event-id.md))
 - **RFC-DEC-07** — Renderizar o payload na hora de gravar na outbox e guardá-lo como snapshot do estado do pedido naquele momento. ([ADR-007](adrs/ADR-007-payload-renderizado-na-insercao.md))
 - **RFC-DEC-08** — O cliente gerencia seus webhooks pela API: criar, listar, editar e remover, escolhendo quais status quer receber. Também consulta o histórico de entregas. Qualquer usuário autenticado acessa essa configuração. Só https é aceito, e o payload tem tamanho máximo.
+- **RFC-DEC-09** — A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos módulos atuais. Reaproveita `AppError`, os códigos de erro (com prefixo `WEBHOOK_`), o Pino, o error middleware e o `requireRole`. ([ADR-008](adrs/ADR-008-reuso-dos-padroes-do-projeto.md))
 
 ## Alternativas consideradas
 
@@ -78,13 +78,13 @@ A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos mód
 
 ### Riscos
 
-- Um único worker é ponto único de falha no envio. Reduzir com monitoramento e reinício automático do processo.
-- A outbox pode crescer, já que o arquivamento está fora do escopo. Reduzir acompanhando o tamanho e tratando o arquivamento na próxima fase.
-- Falhas de segurança na assinatura ou na geração de secret expõem dados de pedidos. Reduzir com a revisão de segurança antes do deploy.
-- Hoje o acesso à configuração e ao replay não está protegido: o cadastro público aceita `ADMIN` e não há vínculo entre usuário e cliente (`RFC-QA-06`, `RFC-QA-07`). Reduzir resolvendo os dois pontos antes do deploy.
-- A secret pode vazar pelos logs, que não a mascaram (`RFC-QA-08`). Reduzir incluindo o campo na lista de máscaras.
-- Eventos podem ficar presos ou atrasados por um cliente lento (`RFC-QA-11`). Reduzir com monitoramento da outbox.
-- O cliente pode não deduplicar eventos. Reduzir documentando o comportamento at-least-once no portal de desenvolvedores.
+- **RFC-RISCO-01** — Um único worker é ponto único de falha no envio. Reduzir com monitoramento e reinício automático do processo.
+- **RFC-RISCO-02** — A outbox pode crescer, já que o arquivamento está fora do escopo. Reduzir acompanhando o tamanho e tratando o arquivamento na próxima fase.
+- **RFC-RISCO-03** — Falhas de segurança na assinatura ou na geração de secret expõem dados de pedidos. Reduzir com a revisão de segurança antes do deploy.
+- **RFC-RISCO-04** — Hoje o acesso à configuração e ao replay não está protegido: o cadastro público aceita `ADMIN` e não há vínculo entre usuário e cliente (`RFC-QA-06`, `RFC-QA-07`). Reduzir resolvendo os dois pontos antes do deploy.
+- **RFC-RISCO-05** — A secret pode vazar pelos logs, que não a mascaram (`RFC-QA-08`). Reduzir incluindo o campo na lista de máscaras.
+- **RFC-RISCO-06** — Eventos podem ficar presos ou atrasados por um cliente lento (`RFC-QA-11`). Reduzir com monitoramento da outbox.
+- **RFC-RISCO-07** — O cliente pode não deduplicar eventos. Reduzir documentando o comportamento at-least-once no portal de desenvolvedores.
 
 ### Trade-offs
 
@@ -92,7 +92,7 @@ A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos mód
 - **RFC-TO-02** — Ganhamos um envio simples, com isolamento da API, pagamos com até alguns segundos de atraso e um processo a mais para operar.
 - **RFC-TO-03** — Ganhamos tolerância a clientes fora do ar por longos períodos, pagamos com entregas que podem atrasar muitas horas e com replay manual para o que esgotar as tentativas.
 - **RFC-TO-04** — Ganhamos entrega sem coordenação com o cliente, pagamos com a chance de eventos duplicados, que o cliente precisa deduplicar.
-- **RFC-TO-05** — Ganhamos a ordem por pedido sem coordenação, pagamos com a falta de ordem global, a falta de escala horizontal do worker e a chance de um evento em retry ser ultrapassado por um mais novo do mesmo pedido. O cliente se orienta pelo status e pelo timestamp do payload.
+- **RFC-TO-05** — Ganhamos a ordem por pedido sem coordenação, pagamos com a falta de ordem global, a falta de escala horizontal do worker e a chance de um evento em retry ser ultrapassado por um mais novo do mesmo pedido. O efeito do retry é uma limitação identificada na análise, ainda a confirmar; a proposta é o cliente se orientar pelo status e pelo timestamp do payload.
 
 ## Decisões relacionadas
 
@@ -103,3 +103,4 @@ A feature entra como o módulo `src/modules/webhooks`, no mesmo padrão dos mód
 - [ADR-005](adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md): assinatura HMAC-SHA256 com secret por endpoint e rotação.
 - [ADR-006](adrs/ADR-006-entrega-at-least-once-com-event-id.md): entrega at-least-once, com identificador único por evento.
 - [ADR-007](adrs/ADR-007-payload-renderizado-na-insercao.md): payload renderizado e guardado como snapshot na inserção.
+- [ADR-008](adrs/ADR-008-reuso-dos-padroes-do-projeto.md): reuso dos padrões do projeto no módulo de webhooks.

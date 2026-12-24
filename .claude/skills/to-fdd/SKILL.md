@@ -35,8 +35,9 @@ Todo item abaixo leva o ID visível, em negrito, no começo da linha ou do títu
 | `FDD-CONTRATO-NN` | Cada endpoint, payload, header ou tabela | Contratos públicos |
 | `FDD-REGRA-NN` | Cada regra (timeout, retry, backoff, limite) | Estratégias de resiliência |
 | `FDD-INTEG-NN` | Cada arquivo do código que muda | Integração com o sistema existente |
-
-Na Matriz de erros, o próprio código do erro é o ID (ex.: `WEBHOOK_TIMEOUT`).
+| `FDD-ERRO-NN` | Cada código de erro | Matriz de erros previstos |
+| `FDD-OBS-NN` | Cada métrica de observabilidade | Observabilidade |
+| `FDD-RISCO-NN` | Cada risco | Riscos e mitigação |
 
 Ao atualizar, mantenha os IDs. Item novo recebe o número seguinte ao maior já usado. ID removido não volta.
 
@@ -177,7 +178,7 @@ Resposta `200`:
 
 ### Matriz de erros previstos
 
-**Inclua:** uma tabela com todos os erros que a feature pode gerar ou receber. Colunas fixas: `Código | HTTP status | Quando ocorre | Comportamento`.
+**Inclua:** uma tabela com todos os erros que a feature pode gerar ou receber. Colunas fixas: `ID | Código | HTTP status | Quando ocorre | Comportamento`.
 
 **Regras dos códigos:**
 
@@ -188,13 +189,13 @@ Resposta `200`:
 ```markdown
 ## Matriz de erros previstos
 
-| Código | HTTP status | Quando ocorre | Comportamento |
-| --- | --- | --- | --- |
-| `AVISO_NAO_ENCONTRADO` | 404 | Reenvio de um aviso que não existe | Responde erro, nada muda |
-| `AVISO_STATUS_INVALIDO` | 409 | Reenvio de um aviso que não está `FALHOU` | Responde erro, nada muda |
-| `AVISO_ENVIO_TIMEOUT` | — | Serviço de e-mail não responde em 10 s | Nova tentativa com backoff |
-| `AVISO_ENVIO_RECUSADO` | — | Serviço de e-mail responde 4xx | Vai direto para `FALHOU`, sem retry |
-| `AVISO_TENTATIVAS_ESGOTADAS` | — | 5ª tentativa falhou | Marca `FALHOU` e gera log de erro |
+| ID | Código | HTTP status | Quando ocorre | Comportamento |
+| --- | --- | --- | --- | --- |
+| **FDD-ERRO-01** | `AVISO_NAO_ENCONTRADO` | 404 | Reenvio de um aviso que não existe | Responde erro, nada muda |
+| **FDD-ERRO-02** | `AVISO_STATUS_INVALIDO` | 409 | Reenvio de um aviso que não está `FALHOU` | Responde erro, nada muda |
+| **FDD-ERRO-03** | `AVISO_ENVIO_TIMEOUT` | — | Serviço de e-mail não responde em 10 s | Nova tentativa com backoff |
+| **FDD-ERRO-04** | `AVISO_ENVIO_RECUSADO` | — | Serviço de e-mail responde 4xx | Vai direto para `FALHOU`, sem retry |
+| **FDD-ERRO-05** | `AVISO_TENTATIVAS_ESGOTADAS` | — | 5ª tentativa falhou | Marca `FALHOU` e gera log de erro |
 ```
 
 ### Estratégias de resiliência
@@ -241,9 +242,9 @@ Três partes: **Métricas**, **Logs** e **Tracing**. Dê o nome exato de cada m�
 ## Observabilidade
 
 **Métricas**
-- `avisos_enviados_total` (contador, por status final).
-- `avisos_pendentes` (gauge): avisos esperando envio.
-- `aviso_envio_duracao_ms` (histograma).
+- **FDD-OBS-01** — `avisos_enviados_total` (contador, por status final).
+- **FDD-OBS-02** — `avisos_pendentes` (gauge): avisos esperando envio.
+- **FDD-OBS-03** — `aviso_envio_duracao_ms` (histograma).
 
 **Logs**
 - `info` a cada envio: `avisoId`, `tentativa`, `duracaoMs`.
@@ -288,11 +289,11 @@ Três partes: **Métricas**, **Logs** e **Tracing**. Dê o nome exato de cada m�
 ```markdown
 ## Riscos e mitigação
 
-| Risco | Impacto | Mitigação |
-| --- | --- | --- |
-| Dois workers pegam o mesmo aviso | Leitor recebe 2 e-mails | Marcar `ENVIANDO` com update condicional (FDD-FLUXO-02) |
-| Tabela cresce sem parar | Consultas lentas | Apagar avisos `ENVIADO` com mais de 30 dias |
-| Serviço de e-mail fora do ar por horas | Avisos atrasam | Backoff e alerta quando `avisos_pendentes` > 500 |
+| ID | Risco | Impacto | Mitigação |
+| --- | --- | --- | --- |
+| **FDD-RISCO-01** | Dois workers pegam o mesmo aviso | Leitor recebe 2 e-mails | Marcar `ENVIANDO` com update condicional (FDD-FLUXO-02) |
+| **FDD-RISCO-02** | Tabela cresce sem parar | Consultas lentas | Apagar avisos `ENVIADO` com mais de 30 dias |
+| **FDD-RISCO-03** | Serviço de e-mail fora do ar por horas | Avisos atrasam | Backoff e alerta quando `avisos_pendentes` > 500 |
 ```
 
 ### Referências
@@ -324,7 +325,7 @@ Três partes: **Métricas**, **Logs** e **Tracing**. Dê o nome exato de cada m�
 
 - [ ] O arquivo é `docs/FDD.md` e tem no máximo ~400 linhas.
 - [ ] Título, Metadados e as 12 seções, nesta ordem: Contexto e motivação técnica, Objetivos técnicos, Escopo e exclusões, Fluxos detalhados, Contratos públicos, Matriz de erros previstos, Estratégias de resiliência, Integração com o sistema existente, Observabilidade, Dependências e compatibilidade, Critérios de aceite técnicos, Riscos e mitigação. Depois, Referências.
-- [ ] Fluxos, contratos, regras e integrações têm ID visível e sem repetição.
+- [ ] Fluxos, contratos, regras, integrações, erros, métricas e riscos têm ID visível e sem repetição.
 - [ ] Todo endpoint tem headers, payload de exemplo (request e response), status codes e semântica. Webhooks: pelo menos 4 endpoints.
 - [ ] Todo código de erro segue o padrão `WEBHOOK_*` (ou o prefixo da feature).
 - [ ] Toda regra de resiliência tem número exato.

@@ -15,7 +15,7 @@
 Hoje `OrderService.changeStatus` muda o status em uma transação (pedido, histórico, estoque). Nada avisa o cliente. Os clientes B2B fazem polling em `GET /api/v1/orders`.
 Chamar o endpoint do cliente dentro dessa transação travaria a mudança de status quando ele ficasse lento ou fora do ar.
 Por isso, a mesma transação grava o evento em uma outbox no MySQL. Um worker separado lê a outbox e envia o webhook assinado.
-Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
+Decisões: [RFC](RFC.md) e ADR-001 a ADR-008.
 
 ## Objetivos técnicos
 
@@ -69,7 +69,7 @@ Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
 1. Soma 1 em `attempts` e grava o erro em `last_error`.
 2. Se `attempts < 6`, volta o status para `PENDING` e define `next_attempt_at` pela tabela da FDD-REGRA-02.
 3. Se `attempts = 6`, segue o FDD-FLUXO-04.
-4. Um evento reagendado pode ser ultrapassado por um mais novo do mesmo pedido (RFC-TO-05). O cliente usa `to_status` e `timestamp` do payload.
+4. Um evento reagendado pode ser ultrapassado por um mais novo do mesmo pedido (RFC-TO-05). Limitação identificada na análise, ainda a confirmar; a proposta é o cliente usar `to_status` e `timestamp` do payload.
 
 ### FDD-FLUXO-04 — Dead letter e replay
 
@@ -261,17 +261,17 @@ Renderizado na inserção (ADR-007). Sem `items`: o cliente consulta `GET /api/v
 
 ## Matriz de erros previstos
 
-| Código | HTTP status | Quando ocorre | Comportamento |
-| --- | --- | --- | --- |
-| `WEBHOOK_NOT_FOUND` | 404 | Webhook não existe (PATCH, DELETE, deliveries, rotação) | Responde erro, nada muda |
-| `WEBHOOK_DEAD_LETTER_NOT_FOUND` | 404 | Replay de item que não existe | Responde erro, nada muda |
-| `WEBHOOK_INVALID_URL` | 400 | URL cadastrada não é https | Responde erro, nada é gravado |
-| `WEBHOOK_PAYLOAD_TOO_LARGE` | — | Payload acima de 64 KB na inserção | Rollback da mudança de status; a chamada de `changeStatus` falha e nada é gravado (a confirmar, RFC-QA-12) |
-| `WEBHOOK_REPLAY_CONFLICT` | 409 | Replay de evento que já está na outbox | Responde erro, nada muda |
-| `WEBHOOK_TIMEOUT` | — | Cliente não responde em 10 s | Conta como falha, retry com backoff |
-| `WEBHOOK_DELIVERY_FAILED` | — | Cliente responde não `2xx` ou a rede falha | Retry com backoff |
-| `WEBHOOK_RETRIES_EXHAUSTED` | — | 6ª tentativa falhou | Evento vai à dead letter, log `error` |
-| `WEBHOOK_INACTIVE` | — | Webhook removido ou inativo no envio | Evento vai à dead letter sem tentar |
+| ID | Código | HTTP status | Quando ocorre | Comportamento |
+| --- | --- | --- | --- | --- |
+| **FDD-ERRO-01** | `WEBHOOK_NOT_FOUND` | 404 | Webhook não existe (PATCH, DELETE, deliveries, rotação) | Responde erro, nada muda |
+| **FDD-ERRO-02** | `WEBHOOK_DEAD_LETTER_NOT_FOUND` | 404 | Replay de item que não existe | Responde erro, nada muda |
+| **FDD-ERRO-03** | `WEBHOOK_INVALID_URL` | 400 | URL cadastrada não é https | Responde erro, nada é gravado |
+| **FDD-ERRO-04** | `WEBHOOK_PAYLOAD_TOO_LARGE` | — | Payload acima de 64 KB na inserção | Rollback da mudança de status; a chamada de `changeStatus` falha e nada é gravado (a confirmar, RFC-QA-12) |
+| **FDD-ERRO-05** | `WEBHOOK_REPLAY_CONFLICT` | 409 | Replay de evento que já está na outbox | Responde erro, nada muda |
+| **FDD-ERRO-06** | `WEBHOOK_TIMEOUT` | — | Cliente não responde em 10 s | Conta como falha, retry com backoff |
+| **FDD-ERRO-07** | `WEBHOOK_DELIVERY_FAILED` | — | Cliente responde não `2xx` ou a rede falha | Retry com backoff |
+| **FDD-ERRO-08** | `WEBHOOK_RETRIES_EXHAUSTED` | — | 6ª tentativa falhou | Evento vai à dead letter, log `error` |
+| **FDD-ERRO-09** | `WEBHOOK_INACTIVE` | — | Webhook removido ou inativo no envio | Evento vai à dead letter sem tentar |
 
 Erros de API usam `AppError` e as classes de `http-errors.ts`. `FORBIDDEN`, `UNAUTHORIZED` e `VALIDATION_ERROR` já existem.
 
@@ -308,10 +308,10 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 ## Observabilidade
 
 **Métricas** (o projeto não tem sistema de métricas hoje; definir o destino antes de implementar)
-- `webhook_outbox_pending` (gauge): eventos `PENDING`.
-- `webhook_deliveries_total` (contador, por `success`).
-- `webhook_delivery_duration_ms` (histograma).
-- `webhook_dead_letter_total` (contador).
+- **FDD-OBS-01** — `webhook_outbox_pending` (gauge): eventos `PENDING`.
+- **FDD-OBS-02** — `webhook_deliveries_total` (contador, por `success`).
+- **FDD-OBS-03** — `webhook_delivery_duration_ms` (histograma).
+- **FDD-OBS-04** — `webhook_dead_letter_total` (contador).
 
 **Logs** (Pino)
 - `info` a cada entrega: `eventId`, `webhookId`, `attempt`, `httpStatus`, `durationMs`.
@@ -355,15 +355,15 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 
 ## Riscos e mitigação
 
-| Risco | Impacto | Mitigação |
-| --- | --- | --- |
-| Worker único cai | Nenhum envio até o reinício | Reinício automático e monitorar `webhook_outbox_pending` |
-| Evento preso em `PROCESSING` (FDD-REGRA-05) | At-least-once quebrada para esse evento | Definir tempo limite antes do deploy |
-| Cliente lento atrasa os demais | Meta de 10 s estourada | Timeout de 10 s; acompanhar `webhook_delivery_duration_ms` |
-| Registro público aceita `ADMIN` e não há vínculo usuário–cliente (RFC-QA-06, RFC-QA-07) | Qualquer um faz replay ou lê webhooks de outro cliente | Resolver na revisão de segurança, antes do deploy |
-| Secret vaza em log | Terceiro assina eventos falsos | `redactPaths` (FDD-INTEG-06) e revisão de segurança |
-| Outbox cresce sem parar | Consultas lentas | Índice `(status, next_attempt_at)` e acompanhar o tamanho; arquivar na próxima fase |
-| Cliente não deduplica | Processa o evento duas vezes | Documentar at-least-once e `X-Event-Id` no portal |
+| ID | Risco | Impacto | Mitigação |
+| --- | --- | --- | --- |
+| **FDD-RISCO-01** | Worker único cai | Nenhum envio até o reinício | Reinício automático e monitorar `webhook_outbox_pending` |
+| **FDD-RISCO-02** | Evento preso em `PROCESSING` (FDD-REGRA-05) | At-least-once quebrada para esse evento | Definir tempo limite antes do deploy |
+| **FDD-RISCO-03** | Cliente lento atrasa os demais | Meta de 10 s estourada | Timeout de 10 s; acompanhar `webhook_delivery_duration_ms` |
+| **FDD-RISCO-04** | Registro público aceita `ADMIN` e não há vínculo usuário–cliente (RFC-QA-06, RFC-QA-07) | Qualquer um faz replay ou lê webhooks de outro cliente | Resolver na revisão de segurança, antes do deploy |
+| **FDD-RISCO-05** | Secret vaza em log | Terceiro assina eventos falsos | `redactPaths` (FDD-INTEG-06) e revisão de segurança |
+| **FDD-RISCO-06** | Outbox cresce sem parar | Consultas lentas | Índice `(status, next_attempt_at)` e acompanhar o tamanho; arquivar na próxima fase |
+| **FDD-RISCO-07** | Cliente não deduplica | Processa o evento duas vezes | Documentar at-least-once e `X-Event-Id` no portal |
 
 ## Referências
 
@@ -376,3 +376,4 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 - [ADR-005](adrs/ADR-005-assinatura-hmac-sha256-por-endpoint.md): assinatura HMAC.
 - [ADR-006](adrs/ADR-006-entrega-at-least-once-com-event-id.md): at-least-once e `X-Event-Id`.
 - [ADR-007](adrs/ADR-007-payload-renderizado-na-insercao.md): payload renderizado na inserção.
+- [ADR-008](adrs/ADR-008-reuso-dos-padroes-do-projeto.md): reuso dos padrões do projeto.

@@ -56,6 +56,7 @@ Todo item abaixo leva o ID visível, em negrito, no começo da linha. `NN` tem d
 | `RFC-ALT-NN` | Cada alternativa descartada | Alternativas consideradas |
 | `RFC-QA-NN` | Cada questão em aberto | Questões em aberto |
 | `RFC-TO-NN` | Cada trade-off da proposta | Impacto e riscos |
+| `RFC-RISCO-NN` | Cada risco | Impacto e riscos |
 
 Ao atualizar, mantenha os IDs. Item novo recebe o número seguinte ao maior já usado. ID removido não volta.
 
@@ -167,7 +168,7 @@ A devolução registra que há um aviso a enviar. Um processo separado lê esses
 Três partes, todas obrigatórias:
 
 - **Impacto:** o que muda para usuários, para a equipe e para o sistema. Sem ID.
-- **Riscos:** o que pode dar errado e como reduzir. Sem ID. Sempre há pelo menos um.
+- **Riscos:** o que pode dar errado e como reduzir. Com ID. Sempre há pelo menos um.
 - **Trade-offs:** a troca feita pela proposta, no formato "Ganhamos X, pagamos Y". Com ID. Pelo menos um.
 
 ```markdown
@@ -180,8 +181,8 @@ Três partes, todas obrigatórias:
 
 ### Riscos
 
-- Os e-mails podem cair no spam. Reduzir com um remetente verificado.
-- A tabela de avisos pode crescer muito. Reduzir apagando avisos antigos.
+- **RFC-RISCO-01** — Os e-mails podem cair no spam. Reduzir com um remetente verificado.
+- **RFC-RISCO-02** — A tabela de avisos pode crescer muito. Reduzir apagando avisos antigos.
 
 ### Trade-offs
 
@@ -227,7 +228,7 @@ Os nomes, datas e links acima também são fictícios.
 - [ ] O arquivo é `docs/RFC.md` e tem no máximo ~200 linhas.
 - [ ] Título, Metadados, Resumo (TL;DR), Contexto e problema, Proposta técnica, Alternativas consideradas, Questões em aberto, Impacto e riscos (Impacto, Riscos, Trade-offs) e Decisões relacionadas, nesta ordem.
 - [ ] Os Metadados têm autor, status, data e revisores. Os revisores são os participantes da reunião.
-- [ ] Decisões, alternativas, questões em aberto e trade-offs têm ID visível e sem repetição.
+- [ ] Decisões, alternativas, questões em aberto, riscos e trade-offs têm ID visível e sem repetição.
 - [ ] Pelo menos 2 alternativas discutidas na reunião, cada uma com o motivo do descarte.
 - [ ] Pelo menos 2 questões em aberto, vindas de pontos adiados ou sem decisão na reunião.
 - [ ] Pelo menos 2 ADRs linkados, todos existentes em `docs/adrs/`.

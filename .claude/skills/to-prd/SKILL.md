@@ -66,6 +66,7 @@ Todo item abaixo leva o ID visível, em negrito, no começo da linha. `NN` tem d
 | `PRD-FR-NN` | Cada requisito funcional | Requisitos funcionais |
 | `PRD-NFR-NN` | Cada requisito não funcional | Requisitos não funcionais |
 | `PRD-RESTR-NN` | Cada restrição | Requisitos não funcionais → Restrições |
+| `PRD-RISCO-NN` | Cada risco | Riscos e mitigação |
 
 As outras seções não levam ID.
 
@@ -246,15 +247,15 @@ A arquitetura está no RFC (`docs/RFC.md`).
 
 ### Riscos e mitigação
 
-**Inclua:** uma tabela com o risco, a probabilidade (`Baixa`, `Média` ou `Alta`), o impacto (`Baixo`, `Médio` ou `Alto`) e a mitigação. Sem ID. Liste **pelo menos 2** riscos, com origem na reunião ou no código.
+**Inclua:** uma tabela com o risco, a probabilidade (`Baixa`, `Média` ou `Alta`), o impacto (`Baixo`, `Médio` ou `Alto`) e a mitigação. A primeira coluna é o ID. Liste **pelo menos 2** riscos, com origem na reunião ou no código.
 
 ```markdown
 ## Riscos e mitigação
 
-| Risco | Probabilidade | Impacto | Mitigação |
-| --- | --- | --- | --- |
-| E-mails podem cair no spam. | Média | Alto | Usar um remetente verificado. |
-| Leitores com e-mail errado não recebem o aviso. | Alta | Médio | Pedir a confirmação do e-mail na reserva. |
+| ID | Risco | Probabilidade | Impacto | Mitigação |
+| --- | --- | --- | --- | --- |
+| **PRD-RISCO-01** | E-mails podem cair no spam. | Média | Alto | Usar um remetente verificado. |
+| **PRD-RISCO-02** | Leitores com e-mail errado não recebem o aviso. | Alta | Médio | Pedir a confirmação do e-mail na reserva. |
 ```
 
 ### Critérios de aceitação
@@ -307,7 +308,7 @@ Os nomes, datas e números acima também são fictícios.
 - [ ] O arquivo é `docs/PRD.md`.
 - [ ] Título, Metadados, Resumo e contexto, Problema e motivação, Público-alvo e cenários de uso, Objetivos e métricas de sucesso, Escopo (Incluso e Fora de escopo), Requisitos funcionais, Requisitos não funcionais (com Restrições), Decisões e trade-offs principais, Dependências, Riscos e mitigação, Critérios de aceitação e Estratégia de testes e validação, nesta ordem.
 - [ ] Os Metadados têm autor, status, data e revisores.
-- [ ] Métricas, itens fora de escopo, requisitos e restrições têm ID visível e sem repetição.
+- [ ] Métricas, itens fora de escopo, requisitos, restrições e riscos têm ID visível e sem repetição.
 - [ ] Todo item que a reunião ou o usuário deixou de fora está em Fora de escopo, com o motivo.
 - [ ] Há pelo menos **8** requisitos funcionais, pelo menos **2** itens em Fora de escopo e pelo menos **2** riscos, cada risco com probabilidade, impacto e mitigação.
 - [ ] Cada requisito, métrica, restrição, item fora de escopo e risco tem origem na transcrição ou no código.

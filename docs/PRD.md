@@ -110,7 +110,7 @@ O cliente também configura o que quer receber e consulta o histórico de envios
 - **Envio em segundos, não instantâneo.** Ganhamos uma solução simples e sem infraestrutura nova, pagamos com até poucos segundos de atraso.
 - **Novas tentativas por cerca de 15 horas.** Ganhamos tolerância a manutenções longas do cliente, pagamos com entregas que podem chegar muito atrasadas e com reenvio manual quando esgotam.
 - **Aviso pode chegar repetido.** Ganhamos a garantia de que o aviso sai, pagamos com a chance de o cliente receber o mesmo aviso duas vezes. O cliente deve descartar repetições, e o portal de desenvolvedores vai explicar isso em destaque.
-- **Ordem só dentro do mesmo pedido.** Ganhamos simplicidade, pagamos com a falta de ordem global. Um aviso em nova tentativa pode chegar depois de um mais novo do mesmo pedido, e o cliente se orienta pelo status e pela hora do aviso.
+- **Ordem só dentro do mesmo pedido.** Ganhamos simplicidade, pagamos com a falta de ordem global. Um aviso em nova tentativa pode chegar depois de um mais novo do mesmo pedido, e o cliente se orienta pelo status e pela hora do aviso. Esse efeito das novas tentativas ainda está a confirmar.
 - **Qualquer usuário autenticado configura webhooks.** Ganhamos rapidez de entrega, pagamos com um controle de acesso mais frouxo, que pode ser endurecido depois.
 
 A arquitetura está no RFC (`docs/RFC.md`) e nos ADRs em `docs/adrs/`. O desenho detalhado está no FDD (`docs/FDD.md`).
@@ -125,17 +125,17 @@ A arquitetura está no RFC (`docs/RFC.md`) e nos ADRs em `docs/adrs/`. O desenho
 
 ## Riscos e mitigação
 
-| Risco | Probabilidade | Impacto | Mitigação |
-| --- | --- | --- | --- |
-| O cadastro de usuário é público e aceita o papel ADMIN, então o reenvio não fica protegido. | Alta | Alto | Resolver na revisão de segurança, antes do deploy. |
-| Não há vínculo entre usuário e cliente, e qualquer usuário autenticado poderia ler ou mudar webhooks e chaves de outro cliente. | Alta | Alto | Definir o vínculo na revisão de segurança, antes do deploy. |
-| A chave de segurança aparece nos logs, que hoje não a mascaram. | Média | Alto | Incluir o campo na lista de dados mascarados e validar na revisão de segurança. |
-| O serviço de envio é único. Se cair, nenhum aviso sai. | Média | Alto | Reinício automático e monitoramento dos avisos pendentes. |
-| Um cliente lento atrasa os avisos dos outros e ameaça a meta de 10 segundos. | Média | Médio | Limite de 10 segundos por chamada e acompanhamento do tempo de entrega. |
-| O cliente não descarta avisos repetidos e processa o mesmo evento duas vezes. | Média | Médio | Documentar o comportamento no portal de desenvolvedores. |
-| Pedidos novos não geram aviso, só as mudanças de status. O cliente pode estranhar. | Média | Baixo | Confirmar o comportamento com os clientes e documentar no portal. |
-| O volume de avisos guardados cresce sem parar, pois o arquivamento está fora do escopo. | Média | Médio | Acompanhar o tamanho e tratar o arquivamento na próxima fase. |
-| A revisão de segurança pode atrasar a entrega, pois ela fecha o cronograma. | Média | Alto | Agendar a revisão de segurança com antecedência, com 2 dias úteis reservados. |
+| ID | Risco | Probabilidade | Impacto | Mitigação |
+| --- | --- | --- | --- | --- |
+| **PRD-RISCO-01** | O cadastro de usuário é público e aceita o papel ADMIN, então o reenvio não fica protegido. | Alta | Alto | Resolver na revisão de segurança, antes do deploy. |
+| **PRD-RISCO-02** | Não há vínculo entre usuário e cliente, e qualquer usuário autenticado poderia ler ou mudar webhooks e chaves de outro cliente. | Alta | Alto | Definir o vínculo na revisão de segurança, antes do deploy. |
+| **PRD-RISCO-03** | A chave de segurança aparece nos logs, que hoje não a mascaram. | Média | Alto | Incluir o campo na lista de dados mascarados e validar na revisão de segurança. |
+| **PRD-RISCO-04** | O serviço de envio é único. Se cair, nenhum aviso sai. | Média | Alto | Reinício automático e monitoramento dos avisos pendentes. |
+| **PRD-RISCO-05** | Um cliente lento atrasa os avisos dos outros e ameaça a meta de 10 segundos. | Média | Médio | Limite de 10 segundos por chamada e acompanhamento do tempo de entrega. |
+| **PRD-RISCO-06** | O cliente não descarta avisos repetidos e processa o mesmo evento duas vezes. | Média | Médio | Documentar o comportamento no portal de desenvolvedores. |
+| **PRD-RISCO-07** | Pedidos novos não geram aviso, só as mudanças de status. O cliente pode estranhar. | Média | Baixo | Confirmar o comportamento com os clientes e documentar no portal. |
+| **PRD-RISCO-08** | O volume de avisos guardados cresce sem parar, pois o arquivamento está fora do escopo. | Média | Médio | Acompanhar o tamanho e tratar o arquivamento na próxima fase. |
+| **PRD-RISCO-09** | A revisão de segurança pode atrasar a entrega, pois ela fecha o cronograma. | Média | Alto | Agendar a revisão de segurança com antecedência, com 2 dias úteis reservados. |
 
 ## Critérios de aceitação
 
