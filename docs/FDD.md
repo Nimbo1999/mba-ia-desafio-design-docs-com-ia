@@ -20,7 +20,7 @@ Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
 ## Objetivos técnicos
 
 - Todo status confirmado tem evento na outbox, se algum webhook do cliente quer aquele status. Se a mudança desfaz, o evento some junto.
-- Entrega em menos de 10 s no caminho feliz (polling de 2 s + envio com timeout de 10 s).
+- Entrega em menos de 10 s no caminho feliz (até 2 s de espera do polling + envio de um cliente que responde normalmente).
 - A API não depende do endpoint do cliente: nenhuma chamada HTTP externa dentro da transação.
 - Todo envio é assinado com HMAC-SHA256 e leva `X-Event-Id` único.
 - Todo evento esgotado fica na dead letter e pode ser reenviado por um `ADMIN`.
@@ -55,9 +55,9 @@ Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
 
 ### FDD-FLUXO-02 — Processamento pelo worker
 
-1. A cada 2 s, o worker busca eventos `PENDING` com `next_attempt_at <= agora`, do mais antigo (`created_at`) para o mais novo.
+1. A cada 2 s, o worker busca eventos `PENDING` com `next_attempt_at <= agora`, do mais antigo (`created_at`) para o mais novo, em lote. **Pendente:** o tamanho do lote não foi definido (FDD-REGRA-10).
 2. Processa em série, um evento por vez. Marca `PROCESSING` com update condicional (`WHERE status = 'PENDING'`).
-3. Carrega o webhook. Se foi removido ou está inativo, move o evento para a dead letter com motivo `WEBHOOK_INACTIVE`.
+3. Carrega o webhook. Se foi removido (`deleted_at` preenchido) ou está inativo, move o evento para a dead letter com motivo `WEBHOOK_INACTIVE`.
 4. Monta os headers (FDD-CONTRATO-08) e assina o corpo guardado, sem renderizar de novo.
 5. Faz `POST` na URL com timeout de 10 s (FDD-REGRA-01).
 6. Qualquer resposta `2xx` é sucesso: marca `DELIVERED` e grava a tentativa em `webhook_deliveries`.
@@ -78,7 +78,7 @@ Decisões: [RFC](RFC.md) e ADR-001 a ADR-007.
 3. Em uma transação, o serviço recoloca o evento na outbox com `status = PENDING`, `attempts = 0` e `next_attempt_at = agora`, e registra `replayed_by` e `replayed_at` na dead letter.
 4. O serviço registra no log `info` quem fez o replay (`userId`, `deadLetterId`, `eventId`).
 5. O evento volta a ser processado pelo FDD-FLUXO-02.
-6. **Pendente (RFC-QA-13):** manter ou não o `event_id` original, repetir o replay e o destino da linha após o replay. Esta versão propõe manter o `event_id` (o cliente reconhece a repetição) e confirmar com Diego.
+6. **Pendente (RFC-QA-13):** manter ou não o `event_id` original, repetir o replay e o destino da linha após o replay. Esta versão propõe manter o `event_id` (o cliente reconhece a repetição) e confirmar com o time de Plataforma.
 
 ### FDD-FLUXO-05 — Evento preso em `PROCESSING`
 
@@ -94,7 +94,7 @@ Prefixo de todas as rotas: `/api/v1`. Todas exigem `Authorization: Bearer <token
 Cria um webhook. A secret é gerada pela plataforma e devolvida **só** nesta resposta e na rotação. Não é idempotente: cada chamada cria um webhook novo.
 
 - **Headers:** `Authorization` (qualquer papel), `Content-Type: application/json`.
-- Origem do `customerId`: body (decisão de 09:32). A validação do vínculo com o usuário está em aberto (RFC-QA-06, RFC-QA-10).
+- Origem do `customerId`: body, não o JWT. A validação do vínculo com o usuário está em aberto (RFC-QA-06, RFC-QA-10).
 
 Request:
 
@@ -114,7 +114,7 @@ Resposta `201`:
 
 ### FDD-CONTRATO-02 — `GET /api/v1/webhooks?customerId={id}`
 
-Lista os webhooks de um cliente (`paginated()`, com `page` e `pageSize`). Só leitura. A secret não aparece.
+Lista os webhooks de um cliente. A paginação (`paginated()`, com `page` e `pageSize`) segue o padrão do código, não a reunião. Só leitura. A secret não aparece.
 
 Resposta `200`:
 
@@ -132,6 +132,8 @@ Resposta `200`:
 
 Edita `url`, `statuses` e `active`. Repetir a mesma chamada dá o mesmo resultado. Body vazio, ou com campo desconhecido, é recusado.
 
+- **Headers:** `Authorization` (qualquer papel), `Content-Type: application/json`.
+
 Request: `{ "statuses": ["DELIVERED"], "active": false }`
 
 Resposta `200`: o webhook atualizado, no formato do FDD-CONTRATO-02 (sem `secret`).
@@ -139,39 +141,49 @@ Resposta `200`: o webhook atualizado, no formato do FDD-CONTRATO-02 (sem `secret
 | Status | Quando |
 | --- | --- |
 | 200 | Atualizado |
-| 400 | `url` não é https ou body inválido |
+| 400 | `url` não é https (`WEBHOOK_INVALID_URL`) ou body vazio, com campo desconhecido ou inválido (`VALIDATION_ERROR`) |
+| 401 | Token ausente ou inválido |
 | 404 | Webhook não existe (`WEBHOOK_NOT_FOUND`) |
 
 ### FDD-CONTRATO-04 — `DELETE /api/v1/webhooks/{id}`
 
-Remove o webhook. Eventos pendentes dele vão à dead letter no processamento (FDD-FLUXO-02, passo 3). Body e response vazios. Chamar de novo responde 404.
+Remove o webhook. **Proposta deste FDD** (a reunião só disse "DELETE pra remover"): soft delete, que grava `deleted_at` e `active = false`. A linha fica, para a FK da outbox continuar válida. Eventos pendentes dele vão à dead letter no processamento (FDD-FLUXO-02, passo 3). Todas as consultas ignoram webhooks com `deleted_at`. Body e response vazios. Chamar de novo responde 404.
+
+- **Headers:** `Authorization` (qualquer papel).
 
 | Status | Quando |
 | --- | --- |
 | 204 | Removido |
+| 401 | Token ausente ou inválido |
 | 404 | Webhook não existe (`WEBHOOK_NOT_FOUND`) |
 
 ### FDD-CONTRATO-05 — `GET /api/v1/webhooks/{id}/deliveries` e `POST /api/v1/webhooks/{id}/rotate-secret`
 
 **Histórico:** devolve as últimas 100 entregas do webhook, da mais nova para a mais antiga (sem paginação). Só leitura.
 
+- **Headers (as duas chamadas):** `Authorization` (qualquer papel).
+
 Resposta `200`:
 
     { "data": [ { "eventId": "e5...", "attempt": 1, "success": true, "httpStatus": 200,
-        "durationMs": 180, "payload": { "...": "..." }, "responseBody": "ok", "createdAt": "2026-12-24T12:00:02.000Z" } ] }
+        "durationMs": 180, "payload": { "...": "..." }, "responseBody": "ok", "error": null,
+        "createdAt": "2026-12-24T12:00:02.000Z" } ] }
 
-**Rotação:** o caminho `rotate-secret` é uma proposta deste FDD (as decisões só dizem "pela API"). Body vazio. Cada chamada gera uma secret nova e a anterior segue válida por 24 h.
+**Decisão deste FDD** (não discutida na reunião): o `payload` não fica em `webhook_deliveries`; vem de `webhook_outbox` ou, se o evento esgotou, de `webhook_dead_letter`, pelo `event_id`.
+
+**Rotação:** o caminho `rotate-secret` e a coluna `previous_secret` são propostas deste FDD (a reunião só disse "pela API" e "24 h em paralelo"). Body vazio. Cada chamada gera uma secret nova e a anterior segue válida por 24 h.
 
 Resposta `200`: `{ "id": "w1...", "secret": "whsec_...", "previousSecretExpiresAt": "2026-12-25T12:00:00.000Z" }`
 
 | Status | Quando |
 | --- | --- |
 | 200 | Histórico ou nova secret devolvidos |
+| 401 | Token ausente ou inválido |
 | 404 | Webhook não existe (`WEBHOOK_NOT_FOUND`) |
 
 ### FDD-CONTRATO-06 — `POST /api/v1/admin/webhooks/dead-letter/{id}/replay`
 
-Recoloca o evento da dead letter na outbox (FDD-FLUXO-04). Exige papel `ADMIN`. Body vazio.
+Recoloca o evento da dead letter na outbox (FDD-FLUXO-04). Exige papel `ADMIN`. Body vazio. Não é idempotente. **Proposta deste FDD** (não discutida na reunião): se o evento já voltou para a outbox e ainda não terminou, a repetição responde 409 e nada muda.
 
 - **Headers:** `Authorization` (papel `ADMIN`).
 
@@ -182,8 +194,10 @@ Resposta `202`:
 | Status | Quando |
 | --- | --- |
 | 202 | Evento voltou para a fila |
+| 401 | Token ausente ou inválido |
 | 403 | Usuário não é `ADMIN` (`FORBIDDEN`) |
 | 404 | Item não existe na dead letter (`WEBHOOK_DEAD_LETTER_NOT_FOUND`) |
+| 409 | Evento já está na outbox (`WEBHOOK_REPLAY_CONFLICT`) |
 
 ### FDD-CONTRATO-07 — Payload enviado ao cliente
 
@@ -219,6 +233,7 @@ Renderizado na inserção (ADR-007). Sem `items`: o cliente consulta `GET /api/v
 | previous_secret | VARCHAR(255) | Nulo. Vale até `previous_secret_expires_at` |
 | previous_secret_expires_at | DATETIME | Nulo. 24 h após a rotação |
 | active | BOOLEAN | Padrão `true` |
+| deleted_at | DATETIME | Nulo. Preenchido pelo `DELETE` (soft delete) |
 | created_at, updated_at | DATETIME | |
 
 **`webhook_outbox`**
@@ -233,11 +248,12 @@ Renderizado na inserção (ADR-007). Sem `items`: o cliente consulta `GET /api/v
 | attempts | INT | Começa em 0 |
 | next_attempt_at | DATETIME | Índice junto com `status` |
 | last_error | TEXT | Nulo |
+| request_id | VARCHAR(64) | Nulo. `X-Request-Id` da mudança de status |
 | created_at | DATETIME | Índice |
 
 **`webhook_dead_letter`**: `id` (PK), `event_id`, `webhook_id`, `order_id`, `payload` (JSON), `reason` (VARCHAR), `failed_at`, `replayed_by` (nulo), `replayed_at` (nulo).
 
-**`webhook_deliveries`**: `id` (PK), `event_id`, `webhook_id` (índice com `created_at`), `attempt` (INT), `success` (BOOLEAN), `http_status` (nulo), `duration_ms`, `response_body` (TEXT, truncado), `error` (nulo), `created_at`. Guarda o que o histórico (FDD-CONTRATO-05) mostra. O truncamento de `response_body` não foi definido.
+**`webhook_deliveries`**: `id` (PK), `event_id`, `webhook_id` (índice com `created_at`), `attempt` (INT), `success` (BOOLEAN), `http_status` (nulo), `duration_ms`, `response_body` (TEXT, truncado), `error` (nulo), `created_at`. Guarda o que o histórico (FDD-CONTRATO-05) mostra, menos o `payload`, lido por `event_id`. O truncamento de `response_body` não foi definido.
 
 ## Matriz de erros previstos
 
@@ -246,7 +262,8 @@ Renderizado na inserção (ADR-007). Sem `items`: o cliente consulta `GET /api/v
 | `WEBHOOK_NOT_FOUND` | 404 | Webhook não existe (PATCH, DELETE, deliveries, rotação) | Responde erro, nada muda |
 | `WEBHOOK_DEAD_LETTER_NOT_FOUND` | 404 | Replay de item que não existe | Responde erro, nada muda |
 | `WEBHOOK_INVALID_URL` | 400 | URL cadastrada não é https | Responde erro, nada é gravado |
-| `WEBHOOK_PAYLOAD_TOO_LARGE` | — | Payload acima de 64 KB na inserção | Rollback da mudança de status (a confirmar, RFC-QA-12) |
+| `WEBHOOK_PAYLOAD_TOO_LARGE` | — | Payload acima de 64 KB na inserção | Rollback da mudança de status; a chamada de `changeStatus` falha e nada é gravado (a confirmar, RFC-QA-12) |
+| `WEBHOOK_REPLAY_CONFLICT` | 409 | Replay de evento que já está na outbox | Responde erro, nada muda |
 | `WEBHOOK_TIMEOUT` | — | Cliente não responde em 10 s | Conta como falha, retry com backoff |
 | `WEBHOOK_DELIVERY_FAILED` | — | Cliente responde não `2xx` ou a rede falha | Retry com backoff |
 | `WEBHOOK_RETRIES_EXHAUSTED` | — | 6ª tentativa falhou | Evento vai à dead letter, log `error` |
@@ -265,6 +282,7 @@ Erros de API usam `AppError` e as classes de `http-errors.ts`. `FORBIDDEN`, `UNA
 - **FDD-REGRA-07** — Limite de payload: 64 KB.
 - **FDD-REGRA-08** — A secret anterior vale 24 h após a rotação. Como assinar nesse período está em aberto (RFC-QA-14).
 - **FDD-REGRA-09** — Sem rate limit de saída nesta fase (RFC-QA-01).
+- **FDD-REGRA-10** — **Pendente.** Tamanho do lote que o worker busca a cada 2 s: a reunião disse só "batch pequeno". Não inventamos o número.
 
 ## Integração com o sistema existente
 
@@ -273,14 +291,13 @@ Erros de API usam `AppError` e as classes de `http-errors.ts`. `FORBIDDEN`, `UNA
 | **FDD-INTEG-01** | `src/modules/orders/order.service.ts` | `changeStatus` chama `publishWebhookEvent(tx, order, from, to)` dentro da `$transaction`, depois de `tx.orderStatusHistory.create`. Usa o `tx` já existente; não injeta repository. `create` não muda |
 | **FDD-INTEG-02** | `prisma/schema.prisma` | Novos modelos `Webhook`, `WebhookOutbox`, `WebhookDeadLetter`, `WebhookDelivery` e enum de status da outbox, com relação a `Customer`. Nova migração em `prisma/migrations/` |
 | **FDD-INTEG-03** | `src/app.ts` | `buildControllers()` cria `WebhookRepository` → `WebhookService` → `WebhookController` |
-| **FDD-INTEG-04** | `src/routes/index.ts` | `Controllers` ganha `webhooks`. `buildApiRouter` registra `/webhooks` e `/admin/webhooks` |
-| **FDD-INTEG-05** | `src/middlewares/auth.middleware.ts` | Reuso de `authenticate` em todas as rotas e de `requireRole('ADMIN')` no replay. Sem mudança no arquivo |
+| **FDD-INTEG-04** | `src/routes/index.ts` | `Controllers` ganha `webhooks`. `buildApiRouter` registra `/webhooks` e `/admin/webhooks`. As rotas reusam `authenticate` e, no replay, `requireRole('ADMIN')` de `src/middlewares/auth.middleware.ts`, sem mudar esse arquivo (ID FDD-INTEG-05 removido) |
 | **FDD-INTEG-06** | `src/shared/logger/index.ts` | `redactPaths` ganha `*.secret`, `*.previousSecret` e `*.signature` (RFC-QA-08) |
 | **FDD-INTEG-07** | `src/config/env.ts` | Novas variáveis no `envSchema` Zod (ver Dependências) |
 | **FDD-INTEG-08** | `src/server.ts` | Modelo do bootstrap e do shutdown para o novo `src/worker.ts`, que usa `createPrismaClient()` de `src/config/database.ts` |
 | **FDD-INTEG-09** | `package.json` | Novo script `worker` e `build` já cobre `src/worker.ts`. `uuid` 11.0.3 já existe para o `event_id` |
 | **FDD-INTEG-10** | `tests/setup.ts` | `beforeEach` apaga também as 4 tabelas novas, antes de `customer` e `order` (FKs) |
-| **FDD-INTEG-11** | `src/shared/errors/app-error.ts` | `WebhookNotFoundError` e demais erros do módulo estendem `AppError` (em `src/modules/webhooks/`) |
+| **FDD-INTEG-11** | `src/shared/errors/app-error.ts` | `WebhookNotFoundError` e demais erros do módulo estendem `AppError` (em `src/modules/webhooks/`). Cliente inexistente reusa `NotFoundError` de `http-errors.ts` |
 
 Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `.controller.ts`, `.service.ts`, `.repository.ts`, `.schemas.ts`, `webhook.processor.ts`, `publish-webhook-event.ts`).
 
@@ -300,7 +317,7 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 - Nunca logar `secret` nem `X-Signature`.
 
 **Tracing**
-- O `X-Request-Id` da mudança de status vai para `webhook_outbox` e aparece nos logs do worker. **Pendente:** a coluna ainda não existe no modelo da tabela.
+- O `X-Request-Id` da mudança de status vai para `webhook_outbox.request_id` e aparece nos logs do worker.
 
 ## Dependências e compatibilidade
 
@@ -324,7 +341,13 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 - [ ] `GET /api/v1/webhooks/{id}/deliveries` devolve no máximo 100 itens (FDD-CONTRATO-05).
 - [ ] O replay com papel `OPERATOR` responde 403; com `ADMIN` responde 202 e o evento volta `PENDING` com `attempts = 0` (FDD-CONTRATO-06).
 - [ ] O log não contém a secret nem `X-Signature` (FDD-INTEG-06).
-- [ ] Payload acima de 64 KB não é enviado (FDD-REGRA-07).
+- [ ] Payload acima de 64 KB não grava evento e a mudança de status sofre rollback (FDD-FLUXO-01, FDD-REGRA-07; pendente RFC-QA-12).
+- [ ] `POST /api/v1/webhooks/{id}/rotate-secret` devolve secret nova e a anterior assina até 24 h depois (FDD-CONTRATO-05, FDD-REGRA-08).
+- [ ] `PATCH` com campo desconhecido responde 400; `DELETE` responde 204 e uma segunda chamada responde 404 (FDD-CONTRATO-03, FDD-CONTRATO-04).
+- [ ] Evento de webhook removido ou inativo vai à dead letter com `WEBHOOK_INACTIVE`, sem chamada HTTP (FDD-FLUXO-02).
+- [ ] O replay grava no log `info` `userId`, `deadLetterId` e `eventId` (FDD-FLUXO-04).
+- [ ] Replay de evento já na outbox responde 409 `WEBHOOK_REPLAY_CONFLICT` (FDD-CONTRATO-06).
+- [ ] No SIGTERM, o worker termina o envio em curso, não pega novos e fecha o Prisma (FDD-FLUXO-02).
 
 ## Riscos e mitigação
 
@@ -334,7 +357,7 @@ Arquivos novos: `src/worker.ts`, `src/modules/webhooks/` (`webhook.routes.ts`, `
 | Evento preso em `PROCESSING` (FDD-REGRA-05) | At-least-once quebrada para esse evento | Definir tempo limite antes do deploy |
 | Cliente lento atrasa os demais | Meta de 10 s estourada | Timeout de 10 s; acompanhar `webhook_delivery_duration_ms` |
 | Registro público aceita `ADMIN` e não há vínculo usuário–cliente (RFC-QA-06, RFC-QA-07) | Qualquer um faz replay ou lê webhooks de outro cliente | Resolver na revisão de segurança, antes do deploy |
-| Secret vaza em log | Terceiro assina eventos falsos | `redactPaths` (FDD-INTEG-06) e revisão da Sofia |
+| Secret vaza em log | Terceiro assina eventos falsos | `redactPaths` (FDD-INTEG-06) e revisão de segurança |
 | Outbox cresce sem parar | Consultas lentas | Índice `(status, next_attempt_at)` e acompanhar o tamanho; arquivar na próxima fase |
 | Cliente não deduplica | Processa o evento duas vezes | Documentar at-least-once e `X-Event-Id` no portal |
 
